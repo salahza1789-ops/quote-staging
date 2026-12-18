@@ -180,11 +180,12 @@
 </div>
 <div class="toast" id="toast"></div>
 
+<script src="config.js"></script>
 <script>
 (function () {
   'use strict';
-  var SB_URL = 'https://suwdvlcjuifbwuwchoiv.supabase.co';
-  var SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN1d2R2bGNqdWlmYnd1d2Nob2l2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc2MTYxOTIsImV4cCI6MjExMzE5MjE5Mn0.FsdUdjPhiZn1LR1oZBWHP9kt2i1Fb6soOvbwzMvLBm4';
+  var SB_URL = (window.BUNYAN_CONFIG || {}).url;
+  var SB_KEY = (window.BUNYAN_CONFIG || {}).key;
   var nf = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
 
   function money(v) {

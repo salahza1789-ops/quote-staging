@@ -1,7 +1,8 @@
 /* service worker: قشرة التطبيق فقط — مفيش أي بيانات مستخدم بتتخزن */
-const VERSION = 'bunyan-staging-shell-v1';
+const VERSION = 'bunyan-staging-shell-v2';
 const SHELL = [
     './',
+    './config.js',
     './index.html',
     './supabase.js',
     './manifest.webmanifest',
@@ -41,7 +42,8 @@ self.addEventListener('fetch', (event) => {
             try {
                 const fresh = await fetch(req);
                 const cache = await caches.open(VERSION);
-                cache.put('./index.html', fresh.clone()).catch(() => { });
+                cache.put('./config.js',
+    './index.html', fresh.clone()).catch(() => { });
                 return fresh;
             } catch (e) {
                 const cache = await caches.open(VERSION);

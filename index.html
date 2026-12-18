@@ -397,6 +397,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   </div>
   <div class="pv-pages" id="pvPages"></div>
 </div>
+<script src="config.js"></script>
 <script src="supabase.js"></script>
 <script>
 const UNITS = ['متر مربع', 'متر طولي', 'عدد', 'بند'];
@@ -1340,8 +1341,8 @@ let brand = {...DEFAULT_BRAND}, prices = seedPrices(), brandTimer = 0, priceTime
 const SWATCHES = ['#145a4c','#1f3a5f','#7a1f2b','#5b6b1f','#3f3f46','#8a5a1f'];
 // ---------- الحساب على السيرفر ----------
 // كل مكتب بيعمل حساب بإيميل وكلمة سر. البيانات بتتحفظ على Supabase، وكل حساب بيشوف بياناته هو بس.
-const SB_URL = 'https://suwdvlcjuifbwuwchoiv.supabase.co';
-const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN1d2R2bGNqdWlmYnd1d2Nob2l2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc2MTYxOTIsImV4cCI6MjExMzE5MjE5Mn0.FsdUdjPhiZn1LR1oZBWHP9kt2i1Fb6soOvbwzMvLBm4';
+const SB_URL = window.BUNYAN_CONFIG.url;
+const SB_KEY = window.BUNYAN_CONFIG.key;
 const sb = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
 let session = null, officeRow = null, officeKey = '', entered = false, officeTimer = 0, lastSyncError = '';
 // ---------- الدخول بلينك المكتب: من غير إيميل ولا باسورد ----------

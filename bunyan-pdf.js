@@ -320,8 +320,222 @@
       P.done();
     }
 
+    /* ---------- ٧) النسخة الإنجليزية الكاملة ---------- */
+    function enMoney(v) {
+      var n = Number(v) || 0;
+      try { return 'EGP ' + new Intl.NumberFormat('en-EG', { maximumFractionDigits: 0 }).format(n); }
+      catch (e) { return 'EGP ' + String(Math.round(n)); }
+    }
+    function enDate(d) {
+      try { return new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }); }
+      catch (e) { return ''; }
+    }
+    function enNum(v) {
+      var n = Number(v) || 0;
+      try { return new Intl.NumberFormat('en-EG', { maximumFractionDigits: 2 }).format(n); } catch (e) { return String(n); }
+    }
+
+    function drawEnglish(d, brandIn) {
+      var deep = (brandIn && brandIn.color) || '#1f3a5f';
+      var ink = '#111a24', mid = '#5c6a7a', faint = '#8a97a6', line = '#dde3ea';
+      var office = String((d && d.office) || (brandIn && brandIn.name) || '').trim() || 'Finishing Works Office';
+      var contact = [String((brandIn && brandIn.phone) || '').trim(), String((brandIn && brandIn.email) || '').trim()].filter(Boolean).join('   ·   ');
+      var res = totals(d);
+      var pages = [], canvas = null, ctx = null, y = 0, P = null;
+      var dateStr = enDate();
+
+      function newPage(withHeader) {
+        canvas = document.createElement('canvas');
+        canvas.width = PAPER_W * PAPER_S;
+        canvas.height = PAPER_H * PAPER_S;
+        ctx = canvas.getContext('2d', { alpha: false });
+        ctx.scale(PAPER_S, PAPER_S);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, PAPER_W, PAPER_H);
+        pages.push(canvas);
+        P = painter(canvas);
+        P.ctx.setTransform(PAPER_S, 0, 0, PAPER_S, 0, 0);
+        P.ctx.fillStyle = '#ffffff';
+        P.ctx.fillRect(0, 0, PAPER_W, PAPER_H);
+        y = withHeader ? 132 : 96;
+        if (withHeader) {
+          P.text(office, PAD, 62, { size: 14, bold: true, color: deep, align: 'left', dir: 'ltr' });
+          var meta = [];
+          if (String((d && d.quoteNo) || '').trim()) meta.push('No. ' + String(d.quoteNo).trim());
+          if (dateStr) meta.push(dateStr);
+          if (meta.length) P.text(meta.join('   ·   '), PAPER_W - PAD, 62, { size: 11, color: mid, align: 'right', dir: 'ltr' });
+          P.line(PAD, 76, CW, 1, line);
+        }
+        return P;
+      }
+
+      /* ----- الغلاف ----- */
+      newPage(false);
+      P.rect(0, 0, PAPER_W, 300, deep, 0);
+      if (brandIn && brandIn.logo) {
+        try { P.ctx.save(); P.ctx.drawImage(stampImg && false ? null : null, 0, 0, 1, 1); P.ctx.restore(); } catch (e) { /* */ }
+      }
+      P.text(office, PAD, 96, { size: 28, bold: true, color: '#ffffff', align: 'left', dir: 'ltr' });
+      if (contact) P.text(contact, PAD, 126, { size: 12, color: 'rgba(255,255,255,.75)', align: 'left', dir: 'ltr' });
+
+      P.text('QUOTATION', PAD, 400, { size: 46, bold: true, color: deep, align: 'left', dir: 'ltr' });
+      P.rect(PAD, 420, 84, 3, deep, 2);
+
+      var yy = 480;
+      if (String((d && d.client) || '').trim()) {
+        P.text('PREPARED FOR', PAD, yy, { size: 11, color: faint, align: 'left', dir: 'ltr' });
+        yy += 30;
+        P.text(String(d.client).trim(), PAD, yy, { size: 22, bold: true, color: ink, align: 'left', dir: 'ltr' });
+        yy += 26;
+      }
+      if (String((d && d.project) || '').trim()) {
+        P.text(String(d.project).trim(), PAD, yy, { size: 14, color: mid, align: 'left', dir: 'ltr' });
+        yy += 24;
+      }
+      if (String((d && d.phone) || '').trim()) {
+        P.text(String(d.phone).trim(), PAD, yy, { size: 13, color: mid, align: 'left', dir: 'ltr' });
+      }
+
+      var cards = [];
+      if (String((d && d.quoteNo) || '').trim()) cards.push({ label: 'QUOTE NO.', value: String(d.quoteNo).trim() });
+      if (dateStr) cards.push({ label: 'DATE', value: dateStr });
+      var val = String((d && d.validity) || '').trim();
+      if (val) cards.push({ label: 'VALIDITY', value: val });
+      cards.push({ label: 'TOTAL', value: enMoney(res.total) });
+      var cardW = (CW - 12 * (cards.length - 1)) / cards.length, cardY = PAPER_H - 330;
+      cards.forEach(function (c, i) {
+        var x = PAD + i * (cardW + 12);
+        P.rect(x, cardY, cardW, 92, '#f4f7fb', 8);
+        P.text(c.label, x + 14, cardY + 30, { size: 10, color: faint, align: 'left', dir: 'ltr' });
+        P.text(c.value, x + 14, cardY + 62, { size: 15, bold: true, color: deep, align: 'left', dir: 'ltr' });
+      });
+      P.text('This quotation is valid until the date stated above.', PAD, PAPER_H - 120, { size: 11, color: faint, align: 'left', dir: 'ltr' });
+
+      /* ----- صفحة البنود ----- */
+      newPage(true);
+      var cols = [
+        { key: 'no', x: PAD, w: 34, label: '#' },
+        { key: 'desc', x: PAD + 34, w: 356, label: 'DESCRIPTION' },
+        { key: 'qty', x: PAD + 390, w: 54, label: 'QTY' },
+        { key: 'unit', x: PAD + 444, w: 82, label: 'UNIT' },
+        { key: 'price', x: PAD + 526, w: 88, label: 'UNIT PRICE' },
+        { key: 'total', x: PAD + 614, w: 68, label: 'TOTAL' }
+      ];
+      function headRow() {
+        P.rect(PAD, y, CW, 34, '#eef2f7', 6);
+        cols.forEach(function (c) {
+          var align = (c.key === 'desc' || c.key === 'unit') ? 'left' : (c.key === 'no' ? 'left' : 'right');
+          var tx = (c.key === 'no') ? c.x + 6 : (align === 'left' ? c.x + 4 : c.x + c.w - 4);
+          P.text(c.label, tx, y + 22, { size: 10, bold: true, color: deep, align: align, dir: 'ltr' });
+        });
+        y += 42;
+      }
+      P.text('SCOPE OF WORKS', PAD, y, { size: 14, bold: true, color: deep, align: 'left', dir: 'ltr' });
+      y += 22;
+      headRow();
+
+      res.lines.forEach(function (lineItem, idx) {
+        var desc = String(lineItem.item.desc || 'Item');
+        var words = desc.split(/\s+/), rowsTxt = [], cur = '';
+        for (var i = 0; i < words.length; i++) {
+          var test = cur ? cur + ' ' + words[i] : words[i];
+          if (P.ctx.measureText(test).width > cols[1].w - 8 && cur) { rowsTxt.push(cur); cur = words[i]; }
+          else cur = test;
+        }
+        if (cur) rowsTxt.push(cur);
+        var rowH = Math.max(34, rowsTxt.length * 15 + 16);
+        if (y + rowH > PAPER_H - 110) { newPage(true); headRow(); }
+        if (idx % 2 === 1) P.rect(PAD, y - 4, CW, rowH, '#f8fafc', 0);
+        P.text(String(idx + 1), cols[0].x + 6, y + 20, { size: 11, color: mid, align: 'left', dir: 'ltr' });
+        rowsTxt.forEach(function (t, j) {
+          P.text(t, cols[1].x + 4, y + 20 + j * 15, { size: 12, color: ink, align: 'left', dir: 'ltr' });
+        });
+        P.text(enNum(parseNum(lineItem.item.qty)), cols[2].x + cols[2].w - 4, y + 20, { size: 12, color: ink, align: 'right', dir: 'ltr' });
+        P.text(String(lineItem.item.unit || ''), cols[3].x + 4, y + 20, { size: 11, color: mid, align: 'left', dir: 'ltr' });
+        P.text(enMoney(parseNum(lineItem.item.price)), cols[4].x + cols[4].w - 4, y + 20, { size: 12, color: ink, align: 'right', dir: 'ltr' });
+        P.text(enMoney(lineItem.total), cols[5].x + cols[5].w - 4, y + 20, { size: 12, bold: true, color: deep, align: 'right', dir: 'ltr' });
+        y += rowH;
+        P.line(PAD, y - 6, CW, 0.8, line);
+      });
+
+      /* ----- الإجماليات ----- */
+      y += 18;
+      if (y + 150 > PAPER_H - 110) { newPage(true); }
+      var tx0 = PAPER_W - PAD - 260;
+      function tRow(label, value, bold) {
+        P.text(label, tx0, y, { size: bold ? 13 : 12, bold: !!bold, color: bold ? deep : mid, align: 'left', dir: 'ltr' });
+        P.text(value, PAPER_W - PAD, y, { size: bold ? 15 : 12, bold: !!bold, color: bold ? deep : ink, align: 'right', dir: 'ltr' });
+        y += bold ? 26 : 22;
+      }
+      tRow('Subtotal', enMoney(res.subtotal));
+      if (res.discount) tRow('Discount', '- ' + enMoney(res.discount));
+      P.line(tx0, y - 8, 260, 1, line);
+      y += 6;
+      tRow('TOTAL', enMoney(res.total), true);
+
+      /* ----- الشروط ----- */
+      y += 10;
+      var terms = [
+        ['Duration', String((d && d.duration) || '').trim()],
+        ['Payment terms', String((d && d.payment) || '').trim()],
+        ['Validity', String((d && d.validity) || '').trim()],
+        ['Terms & conditions', String((d && d.terms) || '').trim()]
+      ].filter(function (t) { return t[1]; });
+      if (terms.length) {
+        if (y + 40 + terms.length * 34 > PAPER_H - 110) newPage(true);
+        P.text('TERMS', PAD, y, { size: 14, bold: true, color: deep, align: 'left', dir: 'ltr' });
+        y += 26;
+        terms.forEach(function (t) {
+          P.text(t[0], PAD, y, { size: 11, color: faint, align: 'left', dir: 'ltr' });
+          var lines = String(t[1]).split(/\s+/);
+          var cur2 = '', out2 = [];
+          for (var i = 0; i < lines.length; i++) {
+            var test = cur2 ? cur2 + ' ' + lines[i] : lines[i];
+            if (P.ctx.measureText(test).width > CW - 140 && cur2) { out2.push(cur2); cur2 = lines[i]; }
+            else cur2 = test;
+          }
+          if (cur2) out2.push(cur2);
+          out2.forEach(function (ln, k) { P.text(ln, PAD + 140, y + k * 15, { size: 12, color: ink, align: 'left', dir: 'ltr' }); });
+          y += Math.max(24, out2.length * 15 + 12);
+        });
+      }
+
+      /* ----- التوقيعات ----- */
+      var signY = PAPER_H - 84 - 118 - 10;
+      if (y > signY - 10) { newPage(true); signY = 220; }
+      var boxW = (CW - 16) / 2, h = 118;
+      P.stroke(PAD, signY, boxW, h, line, 1);
+      P.text('FOR ' + office.toUpperCase(), PAD + 14, signY + 22, { size: 10, color: faint, align: 'left', dir: 'ltr' });
+      var signer = String((brandIn && brandIn.signature) || '').trim();
+      var title = String((brandIn && brandIn.title) || '').trim();
+      if (signer) P.text(signer, PAD + 14, signY + 62, { size: 15, bold: true, color: deep, align: 'left', dir: 'ltr' });
+      if (title) P.text(title, PAD + 14, signY + 84, { size: 11, color: mid, align: 'left', dir: 'ltr' });
+      stampCircle(P, PAD + boxW - 52, signY + 68, office, deep);
+
+      var cx2 = PAD + boxW + 16;
+      P.stroke(cx2, signY, boxW, h, line, 1);
+      P.text('CLIENT SIGNATURE', cx2 + 14, signY + 22, { size: 10, color: faint, align: 'left', dir: 'ltr' });
+      P.text('Name: ______________________', cx2 + 14, signY + 62, { size: 12, color: ink, align: 'left', dir: 'ltr' });
+      P.text('Date: ____ / ____ / __________', cx2 + 14, signY + 92, { size: 11, color: faint, align: 'left', dir: 'ltr' });
+
+      /* ----- الترقيم ----- */
+      var totalPages = pages.length;
+      pages.forEach(function (pg, i) {
+        var Pp = painter(pg);
+        Pp.ctx.setTransform(PAPER_S, 0, 0, PAPER_S, 0, 0);
+        Pp.text('Page ' + (i + 1) + ' of ' + totalPages, PAPER_W / 2, PAPER_H - 46, { size: 10, color: faint, align: 'center', dir: 'ltr' });
+        Pp.text(office, PAD, PAPER_H - 46, { size: 10, color: faint, align: 'left', dir: 'ltr' });
+        Pp.done();
+      });
+
+      return pages;
+    }
+
     var _drawQuote = drawQuote;
     drawQuote = async function (d, photos, dateLabel, mode, brandIn) {
+      if (String((d && d.lang) || '') === 'en') {
+        try { return drawEnglish(d, brandIn); } catch (e) { /* لو فشل، نكمّل بالعربي */ }
+      }
       var pages = await _drawQuote.apply(this, arguments);
       try {
         var tpl = String((d && d.template) || '').trim();
@@ -330,6 +544,32 @@
       } catch (e) { /* الرسم التكميلي ما يفشلش العرض نفسه */ }
       return pages;
     };
+
+    /* ---------- ٨) مفتاح لغة العرض ---------- */
+    function injectLang() {
+      var pdfBtn = document.getElementById('pdf');
+      if (!pdfBtn || document.getElementById('langSel')) return;
+      var row = pdfBtn.parentNode;
+      if (!row || !row.parentNode) return;
+      var wrap = document.createElement('label');
+      wrap.className = 'field';
+      wrap.id = 'langWrap';
+      wrap.style.maxWidth = '220px';
+      wrap.innerHTML = 'لغة العرض<select id="langSel"><option value="ar">عربي</option><option value="en">English</option></select>';
+      row.parentNode.insertBefore(wrap, row);
+      var sel = document.getElementById('langSel');
+      sel.value = String((typeof model !== 'undefined' && model.lang) || 'ar') === 'en' ? 'en' : 'ar';
+      sel.addEventListener('change', function () {
+        try {
+          model.lang = sel.value;
+          if (typeof draftEdited === 'function') draftEdited();
+          var st = document.getElementById('status');
+          if (st) { st.className = 'status'; st.textContent = sel.value === 'en' ? 'العرض هيتصدّر بالإنجليزي (المعاينة والـPDF).' : 'العرض هيتصدّر بالعربي.'; }
+        } catch (e) { /* */ }
+      });
+    }
+    setTimeout(injectLang, 1600);
+    if (app) new MutationObserver(function () { if (!app.hidden) setTimeout(injectLang, 900); }).observe(app, { attributes: true, attributeFilter: ['hidden'] });
 
     setTimeout(injectStampPicker, 1500);
     var app = document.getElementById('app');

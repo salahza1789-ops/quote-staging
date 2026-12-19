@@ -568,6 +568,20 @@
         } catch (e) { /* */ }
       });
     }
+    /* اسم الملف في النسخة الإنجليزية */
+    var _anchorClick = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () {
+      try {
+        var nm = String(this.download || '');
+        if (nm.indexOf('عرض-سعر') === 0 && typeof model !== 'undefined' && String(model.lang || '') === 'en') {
+          var who = nm.replace('عرض-سعر', '').replace(/^-/, '');
+          var ext = nm.split('.').pop();
+          this.download = 'Quotation' + (who ? '-' + who : '') + '.' + ext;
+        }
+      } catch (e) { /* */ }
+      return _anchorClick.apply(this, arguments);
+    };
+
     setTimeout(injectLang, 1600);
     if (app) new MutationObserver(function () { if (!app.hidden) setTimeout(injectLang, 900); }).observe(app, { attributes: true, attributeFilter: ['hidden'] });
 

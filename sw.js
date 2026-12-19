@@ -1,8 +1,12 @@
-/* service worker: قشرة التطبيق فقط — مفيش أي بيانات مستخدم بتتخزن */
-const VERSION = 'bunyan-staging-shell-v2';
+/* service worker: قشرة التطبيق فقط — مفيش أي بيانات مستخدم بتتخزن
+   v3: التحديثات بتوصل لوحدها — الملفات الثابتة بتتقدم من الكاش وبتتحدّث في الخلفية،
+   وأي تغيير في قشرة التطبيق بيرفع رقم النسخة فبيمسح الكاش القديم. */
+const VERSION = 'bunyan-staging-shell-v3';
 const SHELL = [
     './',
     './config.js',
+    './bunyan-items.js',
+    './bunyan-pdf.js',
     './index.html',
     './supabase.js',
     './manifest.webmanifest',
@@ -42,8 +46,7 @@ self.addEventListener('fetch', (event) => {
             try {
                 const fresh = await fetch(req);
                 const cache = await caches.open(VERSION);
-                cache.put('./config.js',
-    './index.html', fresh.clone()).catch(() => { });
+                cache.put('./index.html', fresh.clone()).catch(() => { });
                 return fresh;
             } catch (e) {
                 const cache = await caches.open(VERSION);
@@ -53,17 +56,16 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // ملفات ثابتة: الكاش الأول
+    // ملفات ثابتة: قدّم اللي في الكاش فورًا وحدّثه في الخلفية (stale-while-revalidate)
     event.respondWith((async () => {
         const cache = await caches.open(VERSION);
         const hit = await cache.match(req, { ignoreSearch: true });
-        if (hit) return hit;
-        try {
-            const res = await fetch(req);
+        const network = fetch(req).then((res) => {
             if (res && res.ok && res.type === 'basic') cache.put(req, res.clone()).catch(() => { });
             return res;
-        } catch (e) {
-            return Response.error();
-        }
+        }).catch(() => null);
+        if (hit) return hit;
+        const res = await network;
+        return res || Response.error();
     })());
 });

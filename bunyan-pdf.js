@@ -368,12 +368,25 @@
       var parts = s.split('—');
       var left = parts[0].trim();
       var right = (parts[1] || '').trim();
-      var leftEn = EN_PROGRAM_TEXT[left] || enText(left);
+      var leftEn = EN_PROGRAM_TEXT[left] || enNumPhrase(left) || enText(left);
       if (!right) return leftEn;
       var datePart = right.replace(/^صالح حتى\s*/, '').trim();
       return leftEn + ' — valid until ' + enArDate(datePart);
     }
 
+    /* صيغ برمجية فيها أرقام: «45 يوم من تاريخ العرض» وأمثالها */
+    function enNumPhrase(t) {
+      var s = latinDigits(String(t == null ? '' : t)).replace(/\s+/g, ' ').trim();
+      var m;
+      if ((m = s.match(/^(\d+)\s*يوم\s*من تاريخ العرض$/))) return m[1] + ' days from the quotation date';
+      if ((m = s.match(/^(\d+)\s*يوم\s*من تاريخ التعاقد$/))) return m[1] + ' days from the contract date';
+      if ((m = s.match(/^(\d+)\s*يوم\s*من تاريخ الاستلام$/))) return m[1] + ' days from the receipt date';
+      if ((m = s.match(/^(\d+)\s*يوم$/))) return m[1] + ' days';
+      if ((m = s.match(/^(\d+)\s*أسبوع(?:ين)?$/))) return m[1] + ' weeks';
+      if ((m = s.match(/^(\d+)\s*شهر(?:ين)?$/))) return m[1] + ' months';
+      if ((m = s.match(/^(\d+)\s*سنة$/))) return m[1] + ' years';
+      return '';
+    }
     function enText(v) {
       var s = String(v == null ? '' : v).trim();
       if (!s) return '';
@@ -381,6 +394,8 @@
       if (EN_PROGRAM_TEXT[norm]) return EN_PROGRAM_TEXT[norm];
       var latin = latinDigits(norm);
       if (EN_PROGRAM_TEXT[latin]) return EN_PROGRAM_TEXT[latin];
+      var numPhrase = enNumPhrase(latin);
+      if (numPhrase) return numPhrase;
       return latin;
     }
 

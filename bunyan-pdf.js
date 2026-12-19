@@ -98,6 +98,15 @@
 
     /* ---------- ٣) الختم ---------- */
     var stampImg = null, stampSrc = '';
+    var logoImg = null, logoSrc = '';
+    function syncLogo() {
+      var src = String((brand && brand.logo) || '');
+      if (src === logoSrc) return;
+      logoSrc = src;
+      logoImg = null;
+      if (!src) return;
+      try { image(src).then(function (im) { if (logoSrc === src) logoImg = im; }).catch(function () { }); } catch (e) { /* */ }
+    }
     function syncStamp() {
       var src = String((brand && brand.stamp) || '');
       if (src === stampSrc) return;
@@ -321,6 +330,37 @@
     }
 
     /* ---------- ٧) النسخة الإنجليزية الكاملة ---------- */
+    /* نص البرنامج (وحدات، شروط افتراضية، أرقام) بيتحوّل للإنجليزي،
+       ونص المكتب (اسم البند ووصفه واسم العميل) بيفضل زي ما كتبه. */
+    var EN_UNITS = {
+      'متر مربع': 'm²', 'متر طولي': 'm', 'متر مكعب': 'm³',
+      'عدد': 'pcs', 'بند': 'item', 'طن': 'ton', 'كجم': 'kg', 'لتر': 'L'
+    };
+    function enUnit(u) {
+      var k = String(u || '').trim();
+      return EN_UNITS[k] || k;
+    }
+    function latinDigits(v) {
+      var s = String(v == null ? '' : v);
+      var map = { '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4', '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9', '٪': '%', '،': ',', '٫': '.' };
+      return s.replace(/[٠-٩٪،٫]/g, function (ch) { return map[ch] || ch; });
+    }
+    var EN_PROGRAM_TEXT = {
+      '٤٥ يوم من تاريخ التعاقد': '45 days from the contract date',
+      '٣٠٪ مقدم عند التعاقد، ٤٠٪ قبل بدء التشطيبات، ٣٠٪ عند التسليم': '30% advance on signing, 40% before finishing works start, 30% on delivery',
+      '١٥ يوم من تاريخ العرض': '15 days from the quotation date',
+      'الأسعار سارية خلال مدة صلاحية العرض. أي زيادة في المساحات أو البنود تُحسب بسعر العرض. التنفيذ يبدأ بعد التعاقد وسداد المقدم.': 'Prices are valid for the quotation validity period. Any increase in areas or items is priced at the quoted rates. Work starts after signing and paying the advance.'
+    };
+    function enText(v) {
+      var s = String(v == null ? '' : v).trim();
+      if (!s) return '';
+      var norm = s.replace(/\s+/g, ' ');
+      if (EN_PROGRAM_TEXT[norm]) return EN_PROGRAM_TEXT[norm];
+      var latin = latinDigits(norm);
+      if (EN_PROGRAM_TEXT[latin]) return EN_PROGRAM_TEXT[latin];
+      return latin;
+    }
+
     function enMoney(v) {
       var n = Number(v) || 0;
       try { return 'EGP ' + new Intl.NumberFormat('en-EG', { maximumFractionDigits: 0 }).format(n); }
@@ -372,11 +412,22 @@
       /* ----- الغلاف ----- */
       newPage(false);
       P.rect(0, 0, PAPER_W, 300, deep, 0);
-      if (brandIn && brandIn.logo) {
-        try { P.ctx.save(); P.ctx.drawImage(stampImg && false ? null : null, 0, 0, 1, 1); P.ctx.restore(); } catch (e) { /* */ }
+      syncLogo();
+      var textX = PAD;
+      if (logoImg) {
+        try {
+          P.ctx.save();
+          P.ctx.fillStyle = 'rgba(255,255,255,.96)';
+          P.ctx.beginPath();
+          if (P.ctx.roundRect) P.ctx.roundRect(PAD, 64, 84, 84, 16); else P.ctx.rect(PAD, 64, 84, 84);
+          P.ctx.fill();
+          P.ctx.drawImage(logoImg, PAD + 10, 74, 64, 64);
+          P.ctx.restore();
+          textX = PAD + 100;
+        } catch (e) { /* */ }
       }
-      P.text(office, PAD, 96, { size: 28, bold: true, color: '#ffffff', align: 'left', dir: 'ltr' });
-      if (contact) P.text(contact, PAD, 126, { size: 12, color: 'rgba(255,255,255,.75)', align: 'left', dir: 'ltr' });
+      P.text(office, textX, 96, { size: 28, bold: true, color: '#ffffff', align: 'left', dir: 'ltr' });
+      if (contact) P.text(contact, textX, 126, { size: 12, color: 'rgba(255,255,255,.75)', align: 'left', dir: 'ltr' });
 
       P.text('QUOTATION', PAD, 400, { size: 46, bold: true, color: deep, align: 'left', dir: 'ltr' });
       P.rect(PAD, 420, 84, 3, deep, 2);
@@ -399,7 +450,7 @@
       var cards = [];
       if (String((d && d.quoteNo) || '').trim()) cards.push({ label: 'QUOTE NO.', value: String(d.quoteNo).trim() });
       if (dateStr) cards.push({ label: 'DATE', value: dateStr });
-      var val = String((d && d.validity) || '').trim();
+      var val = enText(d && d.validity);
       if (val) cards.push({ label: 'VALIDITY', value: val });
       cards.push({ label: 'TOTAL', value: enMoney(res.total) });
       var cardW = (CW - 12 * (cards.length - 1)) / cards.length, cardY = PAPER_H - 330;
@@ -451,7 +502,7 @@
           P.text(t, cols[1].x + 4, y + 20 + j * 15, { size: 12, color: ink, align: 'left', dir: 'ltr' });
         });
         P.text(enNum(parseNum(lineItem.item.qty)), cols[2].x + cols[2].w - 4, y + 20, { size: 12, color: ink, align: 'right', dir: 'ltr' });
-        P.text(String(lineItem.item.unit || ''), cols[3].x + 4, y + 20, { size: 11, color: mid, align: 'left', dir: 'ltr' });
+        P.text(enUnit(lineItem.item.unit), cols[3].x + 4, y + 20, { size: 11, color: mid, align: 'left', dir: 'ltr' });
         P.text(enMoney(parseNum(lineItem.item.price)), cols[4].x + cols[4].w - 4, y + 20, { size: 12, color: ink, align: 'right', dir: 'ltr' });
         P.text(enMoney(lineItem.total), cols[5].x + cols[5].w - 4, y + 20, { size: 12, bold: true, color: deep, align: 'right', dir: 'ltr' });
         y += rowH;
@@ -476,10 +527,10 @@
       /* ----- الشروط ----- */
       y += 10;
       var terms = [
-        ['Duration', String((d && d.duration) || '').trim()],
-        ['Payment terms', String((d && d.payment) || '').trim()],
-        ['Validity', String((d && d.validity) || '').trim()],
-        ['Terms & conditions', String((d && d.terms) || '').trim()]
+        ['Duration', enText(d && d.duration)],
+        ['Payment terms', enText(d && d.payment)],
+        ['Validity', enText(d && d.validity)],
+        ['Terms & conditions', enText(d && d.terms)]
       ].filter(function (t) { return t[1]; });
       if (terms.length) {
         if (y + 40 + terms.length * 34 > PAPER_H - 110) newPage(true);

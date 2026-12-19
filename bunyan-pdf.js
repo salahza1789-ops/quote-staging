@@ -663,8 +663,9 @@
       try {
         var nm = String(this.download || '');
         if (nm.indexOf('عرض-سعر') === 0 && typeof model !== 'undefined' && String(model.lang || '') === 'en') {
-          var who = nm.replace('عرض-سعر', '').replace(/^-/, '');
-          var ext = nm.split('.').pop();
+          var bits = nm.split('.');
+          var ext = bits.length > 1 ? bits.pop() : 'pdf';
+          var who = bits.join('.').replace('عرض-سعر', '').replace(/^-/, '');
           this.download = 'Quotation' + (who ? '-' + who : '') + '.' + ext;
         }
       } catch (e) { /* */ }

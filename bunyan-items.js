@@ -306,3 +306,190 @@
     }
   }
 })();
+
+/* ===== الجزء الثاني: استيراد/تصدير Excel (CSV) + قوالب جاهزة ===== */
+(function () {
+  var tries = 0;
+  function ready() { return !!(window.BUNYAN_LIB && window.BUNYAN_LIB.ready) && typeof prices !== 'undefined' && !!document.getElementById('prices'); }
+  function boot() { if (!ready()) { if (++tries < 300) setTimeout(boot, 120); return; } init2(); }
+  boot();
+
+  function init2() {
+    var lib = window.BUNYAN_LIB;
+    if (lib.tools) return;
+    lib.tools = true;
+
+    var HEAD = ['الاسم', 'الوصف', 'التصنيف', 'الوحدة', 'سعر التكلفة', 'سعر البيع', 'المورد'];
+
+    function csvCell(v) {
+      var s = String(v == null ? '' : v);
+      if (/[",\n\r]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
+      return s;
+    }
+    function toCsv(rows) {
+      return rows.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n') + '\r\n';
+    }
+    function parseCsv(text) {
+      var rows = [], row = [], cur = '', q = false, i = 0;
+      text = String(text || '').replace(/^\uFEFF/, '');
+      while (i < text.length) {
+        var ch = text[i];
+        if (q) {
+          if (ch === '"') {
+            if (text[i + 1] === '"') { cur += '"'; i += 2; continue; }
+            q = false; i++; continue;
+          }
+          cur += ch; i++; continue;
+        }
+        if (ch === '"') { q = true; i++; continue; }
+        if (ch === ',') { row.push(cur); cur = ''; i++; continue; }
+        if (ch === '\r') { i++; continue; }
+        if (ch === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; i++; continue; }
+        cur += ch; i++;
+      }
+      if (cur.length || row.length) { row.push(cur); rows.push(row); }
+      return rows.filter(function (r) { return r.some(function (c) { return String(c).trim() !== ''; }); });
+    }
+
+    function status(msg) { var s = document.getElementById('pricesStatus'); if (s) s.textContent = msg; }
+
+    function download(name, text, mime) {
+      var blob = new Blob(['\uFEFF' + text], { type: (mime || 'text/csv') + ';charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
+    }
+
+    function exportCsv() {
+      var rows = [HEAD];
+      (prices || []).forEach(function (p) {
+        rows.push([p.name || '', p.desc || '', p.cat || '', p.unit || '', p.cost || '', p.price || '', p.supplier || '']);
+      });
+      var stamp = new Date().toISOString().slice(0, 10);
+      download('بنود-المكتب-' + stamp + '.csv', toCsv(rows));
+      status('نزّلنا ' + (rows.length - 1) + ' بند في ملف CSV. بيفتح في إكسل بالعربي على طول.');
+    }
+
+    async function importRows(list) {
+      var clean = list.filter(function (r) { return String(r.name || '').trim(); });
+      if (!clean.length) { status('الملف مفيهوش أي بند باسم. تأكد إن أول عمود فيه اسم البند.'); return; }
+      status('بنرفع ' + clean.length + ' بند…');
+      var out = null;
+      try {
+        if (codeMode) {
+          var r = await sb.rpc('office_items_import', { p_code: officeCode, p_rows: clean });
+          out = r && r.data;
+        } else if (officeRow && officeRow.id) {
+          var rows = clean.map(function (x) {
+            return { office_id: officeRow.id, name: String(x.name).trim(), name_key: String(x.name).trim().toLowerCase(),
+                     description: x.description || null, category: x.category || 'أخرى', unit: x.unit || 'متر مربع',
+                     cost_price: Number(parseNum(x.cost)) || 0, sale_price: Number(parseNum(x.price)) || 0,
+                     supplier: x.supplier || null };
+          });
+          var ins = await sb.from('items').insert(rows);
+          out = ins.error ? { ok: false, error: ins.error.message } : { ok: true, added: rows.length, updated: 0 };
+        }
+      } catch (e) { out = null; }
+      if (out && out.ok) {
+        status('تم: اتضاف ' + (out.added || 0) + ' بند، واتحدّث ' + (out.updated || 0) + ' بند.');
+        lib.loaded = false;
+        var again = document.querySelector('[data-goto="prices"]');
+        if (again) again.click();
+        setTimeout(function () { if (window.BUNYAN_LIB) window.BUNYAN_LIB.loaded = false; }, 100);
+      } else {
+        status('مش قادر أرفع الملف للسيرفر. جرّب تاني.');
+      }
+    }
+
+    function onFile(e) {
+      var f = e.target.files && e.target.files[0];
+      if (!f) return;
+      var fr = new FileReader();
+      fr.onload = function () {
+        var rows = parseCsv(String(fr.result || ''));
+        if (!rows.length) { status('الملف فاضي.'); return; }
+        var head = rows[0].map(function (h) { return String(h).trim(); });
+        var hasHead = head.indexOf('الاسم') >= 0 || head.join(',').toLowerCase().indexOf('name') >= 0;
+        var body = hasHead ? rows.slice(1) : rows;
+        var idx = {
+          name: hasHead ? Math.max(head.indexOf('الاسم'), head.findIndex ? head.findIndex(function (h) { return /name/i.test(h); }) : -1) : 0,
+          desc: hasHead ? head.indexOf('الوصف') : 1,
+          cat: hasHead ? head.indexOf('التصنيف') : 2,
+          unit: hasHead ? head.indexOf('الوحدة') : 3,
+          cost: hasHead ? head.indexOf('سعر التكلفة') : 4,
+          price: hasHead ? head.indexOf('سعر البيع') : 5,
+          supplier: hasHead ? head.indexOf('المورد') : 6
+        };
+        function pick(r, k) { return idx[k] >= 0 ? r[idx[k]] : ''; }
+        importRows(body.map(function (r) {
+          return { name: pick(r, 'name'), description: pick(r, 'desc'), category: pick(r, 'cat'), unit: pick(r, 'unit'),
+                   cost: pick(r, 'cost'), price: pick(r, 'price'), supplier: pick(r, 'supplier') };
+        }));
+      };
+      fr.readAsText(f, 'utf-8');
+      e.target.value = '';
+    }
+
+    var TEMPLATES = {
+      'سكني': [
+        ['محارة داخلية', 'محارة', 'متر مربع'], ['محارة خارجية', 'محارة', 'متر مربع'],
+        ['دهان بلاستيك', 'دهانات', 'متر مربع'], ['دهان زيتي', 'دهانات', 'متر مربع'],
+        ['سيراميك أرضيات', 'أرضيات', 'متر مربع'], ['سيراميك حوائط', 'حوائط', 'متر مربع'],
+        ['جبس بورد', 'جبس', 'متر مربع'], ['باب خشب', 'أبواب', 'عدد'],
+        ['تأسيس كهرباء', 'كهرباء', 'بند'], ['تأسيس سباكة', 'سباكة', 'بند'], ['وزرة رخام', 'وزرة', 'متر طولي']
+      ],
+      'تجاري': [
+        ['أرضية جرانيت', 'أرضيات', 'متر مربع'], ['واجهة زجاج', 'أخرى', 'متر مربع'],
+        ['دهان مطفي', 'دهانات', 'متر مربع'], ['أسقف جبس', 'جبس', 'متر مربع'],
+        ['تأسيس كهرباء تجاري', 'كهرباء', 'بند'], ['تأسيس تكييف', 'أخرى', 'بند'],
+        ['أبواب ألوميتال', 'أبواب', 'عدد'], ['لوحة كهرباء', 'كهرباء', 'عدد'], ['تشطيب حمامات', 'سباكة', 'بند']
+      ],
+      'إداري': [
+        ['أرضية فينيل', 'أرضيات', 'متر مربع'], ['قواطيع جبس', 'جبس', 'متر مربع'],
+        ['دهان إداري', 'دهانات', 'متر مربع'], ['شبكة كهرباء', 'كهرباء', 'بند'],
+        ['شبكة بيانات', 'أخرى', 'بند'], ['أبواب حريق', 'أبواب', 'عدد'], ['مكتبة حائط', 'نجارة', 'متر طولي']
+      ]
+    };
+
+    function applyTemplate(name) {
+      var t = TEMPLATES[name];
+      if (!t) return;
+      var rows = t.map(function (x) { return { name: x[0], category: x[1], unit: x[2], cost: '0', price: '0', description: '', supplier: '' }; });
+      importRows(rows);
+    }
+
+    /* ---- شريط الأدوات ---- */
+    var box = document.getElementById('prices');
+    var panel = box ? box.closest('.panel') : null;
+    if (!panel) return;
+    if (panel.querySelector('#itemsTools')) return;
+    var bar = document.createElement('div');
+    bar.id = 'itemsTools';
+    bar.className = 'actions';
+    bar.style.flexWrap = 'wrap';
+    bar.innerHTML =
+      '<button type="button" id="itemsExport">تصدير Excel (CSV)</button>' +
+      '<button type="button" id="itemsImportBtn">استيراد من Excel</button>' +
+      '<span class="small" style="align-self:center">قوالب جاهزة:</span>' +
+      '<button type="button" data-tpl="سكني">سكني</button>' +
+      '<button type="button" data-tpl="تجاري">تجاري</button>' +
+      '<button type="button" data-tpl="إداري">إداري</button>';
+    var file = document.createElement('input');
+    file.type = 'file';
+    file.accept = '.csv,text/csv';
+    file.id = 'itemsImportFile';
+    file.style.display = 'none';
+    panel.insertBefore(bar, box);
+    panel.appendChild(file);
+
+    document.getElementById('itemsExport').addEventListener('click', exportCsv);
+    document.getElementById('itemsImportBtn').addEventListener('click', function () { file.click(); });
+    file.addEventListener('change', onFile);
+    bar.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-tpl]') : null;
+      if (b) applyTemplate(b.getAttribute('data-tpl'));
+    });
+  }
+})();

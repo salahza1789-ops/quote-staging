@@ -351,6 +351,29 @@
       '١٥ يوم من تاريخ العرض': '15 days from the quotation date',
       'الأسعار سارية خلال مدة صلاحية العرض. أي زيادة في المساحات أو البنود تُحسب بسعر العرض. التنفيذ يبدأ بعد التعاقد وسداد المقدم.': 'Prices are valid for the quotation validity period. Any increase in areas or items is priced at the quoted rates. Work starts after signing and paying the advance.'
     };
+    var AR_MONTHS = {
+      'يناير': 'January', 'فبراير': 'February', 'مارس': 'March', 'أبريل': 'April', 'ابريل': 'April',
+      'مايو': 'May', 'يونيو': 'June', 'يوليو': 'July', 'أغسطس': 'August', 'اغسطس': 'August',
+      'سبتمبر': 'September', 'أكتوبر': 'October', 'اكتوبر': 'October', 'نوفمبر': 'November', 'ديسمبر': 'December'
+    };
+    function enArDate(v) {
+      var t = latinDigits(v);
+      Object.keys(AR_MONTHS).forEach(function (k) { t = t.split(k).join(AR_MONTHS[k]); });
+      return t.replace(/\s+/g, ' ').trim();
+    }
+    /* الصلاحية بيبنيها البرنامج: «<نص افتراضي> — صالح حتى <تاريخ>» */
+    function enValidity(v) {
+      var s = String(v == null ? '' : v).trim();
+      if (!s) return '';
+      var parts = s.split('—');
+      var left = parts[0].trim();
+      var right = (parts[1] || '').trim();
+      var leftEn = EN_PROGRAM_TEXT[left] || enText(left);
+      if (!right) return leftEn;
+      var datePart = right.replace(/^صالح حتى\s*/, '').trim();
+      return leftEn + ' — valid until ' + enArDate(datePart);
+    }
+
     function enText(v) {
       var s = String(v == null ? '' : v).trim();
       if (!s) return '';
@@ -450,7 +473,7 @@
       var cards = [];
       if (String((d && d.quoteNo) || '').trim()) cards.push({ label: 'QUOTE NO.', value: String(d.quoteNo).trim() });
       if (dateStr) cards.push({ label: 'DATE', value: dateStr });
-      var val = enText(d && d.validity);
+      var val = enValidity(d && d.validity);
       if (val) cards.push({ label: 'VALIDITY', value: val });
       cards.push({ label: 'TOTAL', value: enMoney(res.total) });
       var cardW = (CW - 12 * (cards.length - 1)) / cards.length, cardY = PAPER_H - 330;
@@ -529,7 +552,7 @@
       var terms = [
         ['Duration', enText(d && d.duration)],
         ['Payment terms', enText(d && d.payment)],
-        ['Validity', enText(d && d.validity)],
+        ['Validity', enValidity(d && d.validity)],
         ['Terms & conditions', enText(d && d.terms)]
       ].filter(function (t) { return t[1]; });
       if (terms.length) {

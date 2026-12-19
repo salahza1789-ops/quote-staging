@@ -1,7 +1,7 @@
 /* service worker: قشرة التطبيق فقط — مفيش أي بيانات مستخدم بتتخزن
-   v3: التحديثات بتوصل لوحدها — الملفات الثابتة بتتقدم من الكاش وبتتحدّث في الخلفية،
-   وأي تغيير في قشرة التطبيق بيرفع رقم النسخة فبيمسح الكاش القديم. */
-const VERSION = 'bunyan-staging-shell-v3';
+   v4: ملفات الكود (js/css) بتيجي من الشبكة الأول دايماً (no-store) والكاش للطوارئ بس،
+   فالتحديث بيوصل من أول تحميل من غير ما نرفع رقم نسخة يدوي. */
+const VERSION = 'bunyan-staging-shell-v4';
 const SHELL = [
     './',
     './config.js',
@@ -33,6 +33,10 @@ self.addEventListener('activate', (event) => {
     })());
 });
 
+function isCode(url) {
+    return /\.(?:js|css|json|webmanifest)$/i.test(url.pathname);
+}
+
 self.addEventListener('fetch', (event) => {
     const req = event.request;
     if (req.method !== 'GET') return;
@@ -56,7 +60,26 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // ملفات ثابتة: قدّم اللي في الكاش فورًا وحدّثه في الخلفية (stale-while-revalidate)
+    // ملفات الكود: الشبكة الأول بتخطّي كاش المتصفح، والكاش لو مفيش نت
+    if (isCode(url)) {
+        event.respondWith((async () => {
+            try {
+                const fresh = await fetch(new Request(req, { cache: 'no-store' }));
+                if (fresh && fresh.ok && fresh.type === 'basic') {
+                    const cache = await caches.open(VERSION);
+                    cache.put(req, fresh.clone()).catch(() => { });
+                }
+                return fresh;
+            } catch (e) {
+                const cache = await caches.open(VERSION);
+                const hit = (await cache.match(req, { ignoreSearch: true })) || (await cache.match(url.pathname, { ignoreSearch: true }));
+                return hit || Response.error();
+            }
+        })());
+        return;
+    }
+
+    // صور وباقي الملفات الثابتة: قدّم اللي في الكاش فورًا وحدّثه في الخلفية
     event.respondWith((async () => {
         const cache = await caches.open(VERSION);
         const hit = await cache.match(req, { ignoreSearch: true });

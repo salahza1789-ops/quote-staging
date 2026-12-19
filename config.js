@@ -4,3 +4,6 @@ window.BUNYAN_CONFIG = { url: 'https://suwdvlcjuifbwuwchoiv.supabase.co', key: '
 
 /* تحميل وحدة مكتبة البنود (بند ٩) — ملف مستقل */
 (function(){var s=document.createElement("script");s.src="bunyan-items.js?v=1";s.async=true;document.head.appendChild(s);})();
+
+/* تحميل وحدة قوالب العرض وتصدير PDF (بند ٤) */
+(function(){var s=document.createElement("script");s.src="bunyan-pdf.js?v=1";s.async=true;document.head.appendChild(s);})();

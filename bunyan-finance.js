@@ -98,7 +98,7 @@
         card('قيمة التعاقدات', m(t.contracted), 'مش ربح') +
         card('المحصّل', m(t.collected), 'اللي دخل الخزنة') +
         card('التكلفة الفعلية', m(t.actual_cost), 'من سندات الصرف') +
-        card('الربح', m(t.profit), 'المحصّل − التكلفة') +
+        card('الربح', m(t.profit), 'المحصّل ناقص التكلفة الفعلية') +
         card('متأخرات', m(t.overdue_total), 'دفعات فات ميعادها');
       renderProjects(d.projects || []);
     }
@@ -150,10 +150,10 @@
         card('المحصّل', m(f.collected), 'سندات القبض') +
         card('الباقي على العميل', m(f.remaining), 'تعاقد − محصّل') +
         card('التكلفة الفعلية', m(f.actual_cost), 'سندات الصرف') +
-        card('الربح', m(f.profit), 'محصّل − تكلفة') +
+        card('التكلفة التقديرية', (f.expected_cost === null || f.expected_cost === undefined) ? '—' : m(f.expected_cost), (f.expected_cost === null || f.expected_cost === undefined) ? 'اربط المشروع بعرض' : 'من بنود العرض') +
+        card('الربح', m(f.profit), 'المحصّل ناقص التكلفة الفعلية') +
         card('هامش الربح', pct(f.margin_pct), 'من المحصّل') +
         card('متأخرات', m(f.overdue_total), (f.overdue_count || 0) + ' دفعة متأخرة') +
-        (f.expected_cost === null || f.expected_cost === undefined ? '' : card('التكلفة التقديرية', m(f.expected_cost), 'من بنود العرض')) +
         (f.cost_variance === null || f.cost_variance === undefined ? '' : card('الفرق عن التقديري', m(f.cost_variance), 'فعلي − تقديري')) +
         '</div>';
 
@@ -163,7 +163,7 @@
           var rem = Number(x.remaining) || 0;
           return '<div class="quote-row">' +
             '<div><b>' + e0(x.label || 'دفعة') + '</b><div class="meta">مستحق ' + e0(x.due_date || 'بدون تاريخ') + (x.overdue ? ' · <span style="color:#b42318">متأخرة</span>' : '') + '</div></div>' +
-            '<div class="meta">' + e0(m(x.amount)) + ' · مدفوع ' + e0(m(x.paid_amount)) + ' · باقي ' + e0(m(rem)) + '</div>' +
+            '<div class="meta">' + e0(m(x.amount)) + ' · اتحصّل ' + e0(m(x.paid_amount)) + ' · باقي ' + e0(m(rem)) + '</div>' +
             (rem > 0 ? '<button type="button" class="primary" data-receipt="' + e0(x.id) + '" data-rem="' + rem + '">سند قبض</button>' : '<span class="meta">خلصت</span>') +
             '</div>';
         }).join('') : '<p class="hint">مفيش دفعات مسجلة.</p>') + '</div>' +

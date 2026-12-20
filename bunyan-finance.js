@@ -30,7 +30,7 @@
       try { var r = await sb.rpc(name, args); return (r && r.data) ? r.data : null; } catch (e) { return null; }
     }
     function e0(v) { try { return typeof esc === 'function' ? esc(v) : String(v == null ? '' : v); } catch (e) { return String(v == null ? '' : v); } }
-    function m(v) { try { return money(Number(v) || 0); } catch (e) { return String(Math.round(Number(v) || 0)); } }
+    function m(v) { try { return latin(money(Number(v) || 0)); } catch (e) { return latin(Math.round(Number(v) || 0)); } }
     function pct(v) { return (v === null || v === undefined) ? '—' : String(v) + '%'; }
     function today() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
     function numOf(v) { return Number(String(v == null ? '' : v).replace(/[^\d.]/g, '')) || 0; }
@@ -50,6 +50,17 @@
       a.href = url; a.download = name;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+    }
+    function latin(v) {
+      return String(v == null ? '' : v).replace(/[٠-٩]/g, function (ch) { return String(ch.charCodeAt(0) - 0x0660); })
+                                     .replace(/[۰-۹]/g, function (ch) { return String(ch.charCodeAt(0) - 0x06F0); });
+    }
+    function dmy(d) {
+      var x = d ? new Date(d) : new Date();
+      if (isNaN(x.getTime())) return '';
+      var dd = String(x.getDate()).padStart(2, '0');
+      var mm = String(x.getMonth() + 1).padStart(2, '0');
+      return dd + '-' + mm + '-' + x.getFullYear();
     }
     function stamp() { var d = new Date(); return d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0'); }
 
@@ -143,6 +154,9 @@
       var cost = Number(t.actual_cost) || 0, profit = Number(t.profit) || 0, overdue = Number(t.overdue_total) || 0;
       var left = Math.max(contracted - collected, 0);
 
+      var netCash = collected - cost;
+      var expProfit = (t.expected_profit === null || t.expected_profit === undefined) ? null : Number(t.expected_profit);
+
       el('finTotals').innerHTML =
         '<div class="stats" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr))">' +
         bigCard({ title: 'لسه هتاخد', value: m(left), tone: 'plain',
@@ -153,8 +167,12 @@
                   plain: 'فلوس خرجت منك على الشغل: خامات ومصنعية ونقل.', term: 'التكلفة الفعلية' }) +
         '</div>' +
         '<div class="stats" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-top:12px">' +
-        smallCard({ title: 'ربحك لحد دلوقتي', value: m(profit), tone: 'profit',
-                    plain: 'اللي اتحصّل ناقص اللي صرفته.' }) +
+        smallCard({ title: 'صافي النقد لحد دلوقتي', value: m(netCash), tone: netCash < 0 ? 'out' : 'profit',
+                    plain: 'اللي اتحصّل ناقص اللي صرفته — اللي في إيدك فعلًا.' }) +
+        smallCard({ title: expProfit === null ? 'الربح المتوقع: غير محسوب' : (expProfit < 0 ? 'متوقع خسارة' : 'الربح المتوقع'),
+                    value: expProfit === null ? '—' : m(Math.abs(expProfit)),
+                    tone: expProfit === null ? 'plain' : (expProfit < 0 ? 'out' : 'in'),
+                    plain: expProfit === null ? 'اربط المشروع بعرض أو سجّل التكلفة التقديرية.' : 'قيمة التعاقد ناقص التكلفة التقديرية.' }) +
         smallCard({ title: 'متأخر عليك', value: m(overdue), tone: overdue > 0 ? 'out' : 'plain',
                     plain: overdue > 0 ? 'دفعات فات ميعادها ومحتاجة متابعة.' : 'مفيش دفعات فات ميعادها.' }) +
         smallCard({ title: 'قيمة التعاقدات', value: m(contracted), tone: 'plain',
@@ -178,7 +196,9 @@
       box.innerHTML = '<h3 style="margin:18px 0 8px">مشروع مشروع</h3>' + list.map(function (p) {
         var contracted = Number(p.contracted) || 0, collected = Number(p.collected) || 0;
         var cost = Number(p.actual_cost) || 0, overdue = Number(p.overdue_total) || 0;
-        var profit = collected - cost, left = Math.max(contracted - collected, 0);
+        var netCash = collected - cost, left = Math.max(contracted - collected, 0);
+        var ec = (p.expected_cost === null || p.expected_cost === undefined) ? null : Number(p.expected_cost);
+        var expProfit = ec === null ? null : contracted - ec;
         function chip(color, label, value) {
           return '<div style="min-width:120px"><div style="font-size:12px;color:' + C.plain + '">' + label + '</div>' +
                  '<div style="font-size:17px;font-weight:800;color:' + color + '">' + value + '</div></div>';
@@ -195,7 +215,10 @@
           '<div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)">' +
           chip(C.in, '↓ اللي اتحصّل', m(collected)) +
           chip(C.out, '↑ اللي صرفته', m(cost)) +
-          chip(C.profit, 'ربحك', m(profit)) +
+          chip(netCash < 0 ? C.out : C.profit, 'صافي النقد', m(netCash)) +
+          (expProfit === null
+            ? chip('#8a97a6', 'الربح المتوقع: غير محسوب', '—')
+            : chip(expProfit < 0 ? C.out : C.in, expProfit < 0 ? 'متوقع خسارة' : 'الربح المتوقع', m(Math.abs(expProfit)))) +
           chip('#1f3a5f', 'لسه هتاخد', m(left)) +
           '</div>' +
           '</div>';
@@ -205,16 +228,19 @@
     function exportOverviewCsv() {
       var list = (FIN.data && FIN.data.projects) || [];
       if (!list.length) { say('مفيش مشاريع تتصدّر.', true); return; }
-      var rows = [['المشروع', 'العميل', 'الحالة', 'قيمة التعاقد', 'المحصّل', 'التكلفة الفعلية', 'الربح (المحصّل − التكلفة)', 'المتأخرات']];
+      var rows = [['المشروع', 'العميل', 'الحالة', 'قيمة التعاقد', 'المحصّل', 'التكلفة الفعلية', 'صافي النقد (المحصّل − التكلفة)', 'التكلفة التقديرية', 'الربح المتوقع (التعاقد − التقديرية)', 'المتأخرات']];
       list.forEach(function (p) {
         var contracted = Number(p.contracted) || 0, collected = Number(p.collected) || 0;
         var cost = Number(p.actual_cost) || 0, overdue = Number(p.overdue_total) || 0;
-        rows.push([p.name || '', p.client_name || '', p.status || '', contracted, collected, cost, collected - cost, overdue]);
+        var ec = (p.expected_cost === null || p.expected_cost === undefined) ? null : Number(p.expected_cost);
+        rows.push([p.name || '', p.client_name || '', p.status || '', contracted, collected, cost, collected - cost,
+                   ec === null ? '' : ec, ec === null ? '' : contracted - ec, overdue]);
       });
       var t = (FIN.data && FIN.data.totals) || {};
       rows.push([]);
       rows.push(['الإجمالي', '', '', Number(t.contracted) || 0, Number(t.collected) || 0,
-                 Number(t.actual_cost) || 0, Number(t.profit) || 0, Number(t.overdue_total) || 0]);
+                 Number(t.actual_cost) || 0, Number(t.net_cash) || 0,
+                 Number(t.expected_cost) || 0, Number(t.expected_profit) || 0, Number(t.overdue_total) || 0]);
       downloadCsv('مالية-المشاريع-' + stamp() + '.csv', rows);
       say('نزّلنا ملف مالية المشاريع (' + list.length + ' مشروع).');
     }
@@ -257,15 +283,23 @@
         '</div>' +
 
         '<div class="stats" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-top:12px">' +
-        smallCard({ title: 'ربحك لحد دلوقتي', value: m(profit), tone: 'profit',
-                    plain: 'اللي اتحصّل ناقص اللي صرفته — مش قيمة العقد.' }) +
+        smallCard({ title: 'صافي النقد لحد دلوقتي', value: m(profit), tone: profit < 0 ? 'out' : 'profit',
+                    plain: 'اللي اتحصّل ناقص اللي صرفته — اللي في إيدك فعلًا.' }) +
+        (function () {
+          var ec = (f.expected_cost === null || f.expected_cost === undefined) ? null : Number(f.expected_cost);
+          if (ec === null) return smallCard({ title: 'الربح المتوقع: غير محسوب', value: '—', tone: 'plain',
+                                              plain: 'اربط المشروع بعرض أو سجّل التكلفة التقديرية.' });
+          var ep = Number(f.contracted) - ec;
+          return smallCard({ title: ep < 0 ? 'متوقع خسارة' : 'الربح المتوقع', value: m(Math.abs(ep)),
+                             tone: ep < 0 ? 'out' : 'in', plain: 'قيمة التعاقد ناقص التكلفة التقديرية.' });
+        })() +
         smallCard({ title: 'من كل ١٠٠ جنيه دخلت', value: pct(f.margin_pct),
                     plain: 'كام جنيه فضل معاك بعد المصروفات.' }) +
         smallCard({ title: 'متأخر عليك', value: m(overdue), tone: overdue > 0 ? 'out' : 'plain',
                     plain: overdue > 0 ? ('فيه ' + (f.overdue_count || 0) + ' دفعة فات ميعادها.') : 'مفيش دفعات فات ميعادها.' }) +
         (hasExpected
           ? smallCard({ title: 'كنت متوقع تصرف', value: m(f.expected_cost), plain: 'التكلفة التقديرية من بنود العرض.' })
-          : smallCard({ title: 'كنت متوقع تصرف', value: '—', plain: 'اربط المشروع بعرض سعر عشان تظهر المقارنة.' })) +
+          : smallCard({ title: 'كنت متوقع تصرف', value: 'غير محسوب', plain: 'اربط المشروع بعرض أو سجّل التكلفة التقديرية.' })) +
         (hasExpected
           ? smallCard({ title: 'الفرق عن توقعك', value: m(f.cost_variance), tone: Number(f.cost_variance) > 0 ? 'out' : 'in',
                         plain: Number(f.cost_variance) > 0 ? 'صرفت أكتر من اللي كنت متوقعه.' : 'صرفت أقل من اللي كنت متوقعه.' })
@@ -357,7 +391,10 @@
       rows.push(['المحصّل', Number(f.collected) || 0]);
       rows.push(['الباقي على العميل', Number(f.remaining) || 0]);
       rows.push(['التكلفة الفعلية', Number(f.actual_cost) || 0]);
-      rows.push(['الربح (المحصّل − التكلفة)', Number(f.profit) || 0]);
+      rows.push(['صافي النقد (المحصّل − التكلفة)', Number(f.profit) || 0]);
+      var ecv = (f.expected_cost === null || f.expected_cost === undefined) ? null : Number(f.expected_cost);
+      rows.push(['التكلفة التقديرية', ecv === null ? 'غير محسوب' : ecv]);
+      rows.push(['الربح المتوقع (التعاقد − التقديرية)', ecv === null ? 'غير محسوب' : (Number(f.contracted) || 0) - ecv]);
       rows.push(['هامش الربح %', f.margin_pct == null ? '' : f.margin_pct]);
       rows.push(['المتأخرات', Number(f.overdue_total) || 0]);
       rows.push([]);
@@ -590,7 +627,7 @@
     async function receiptPdf(rec) {
       var f = FIN.lastF || {}; var p = f.project || {};
       var pages = engineVoucher('receipt', {
-        no: rec.receipt_no, date: rec.received_at, person: p.client_name || 'العميل',
+        no: rec.receipt_no, date: dmy(rec.received_at), person: p.client_name || 'العميل',
         project: p.name || '', ref: rec.payment_label || '', method: METHOD[rec.method] || rec.method || '',
         note: rec.note || '', amount: rec.amount, amountText: m(rec.amount)
       });
@@ -601,7 +638,7 @@
     async function expensePdf(x) {
       var f = FIN.lastF || {}; var p = f.project || {};
       var pages = engineVoucher('expense', {
-        no: x.voucher_no, date: x.spent_at, person: x.beneficiary || '—',
+        no: x.voucher_no, date: dmy(x.spent_at), person: x.beneficiary || '—',
         project: p.name || '', ref: CAT[x.category] || x.category || '', method: 'كاش',
         note: x.note || '', amount: x.amount, amountText: m(x.amount)
       });
@@ -639,7 +676,7 @@
       ctx.fillStyle = '#c8a24a'; ar(ctx, 26);
       ctx.fillText('ملخص الفلوس', 1010, 122);
       ctx.fillStyle = '#c9d6e6'; ar(ctx, 22);
-      ctx.fillText(new Date().toLocaleDateString('ar-EG'), 1010, 158);
+      ctx.fillText(dmy(), 1010, 158);
 
       var contracted = Number(t.contracted) || 0, collected = Number(t.collected) || 0;
       var cost = Number(t.actual_cost) || 0, profit = Number(t.profit) || 0, overdue = Number(t.overdue_total) || 0;
@@ -651,21 +688,24 @@
         ctx.fillStyle = color; ctx.fillRect(x + w - 8, y, 8, h);
         ctx.direction = 'rtl'; ctx.textAlign = 'right';
         ctx.fillStyle = '#5c6a7a'; ar(ctx, 24);
-        ctx.fillText(title, x + w - 30, y + 46);
+        ctx.fillText(latin(title), x + w - 30, y + 46);
         ctx.fillStyle = color; ar(ctx, 44, 'bold');
-        ctx.fillText(value, x + w - 30, y + 104);
+        ctx.fillText(latin(value), x + w - 30, y + 104);
         ctx.fillStyle = '#5c6a7a'; ar(ctx, 20);
-        ctx.fillText(plain, x + w - 30, y + 142);
+        ctx.fillText(latin(plain), x + w - 30, y + 142);
       }
 
       box(60, 230, 480, 170, 'لسه هتاخد', m(left), 'الباقي من قيمة التعاقد', '#1f3a5f');
       box(540, 230, 480, 170, 'اللي اتحصّل', m(collected), 'دخل حسابك فعلًا', C.in);
       box(60, 420, 480, 170, 'اللي صرفته', m(cost), 'خرج منك على الشغل', C.out);
-      box(540, 420, 480, 170, 'ربحك لحد دلوقتي', m(profit), 'المحصّل ناقص التكلفة', C.profit);
+      box(540, 420, 480, 170, 'صافي النقد لحد دلوقتي', m(collected - cost), 'المحصّل ناقص التكلفة', collected - cost < 0 ? C.out : C.profit);
 
       ctx.direction = 'rtl'; ctx.textAlign = 'right';
       ctx.fillStyle = '#1f3a5f'; ar(ctx, 28, 'bold');
-      ctx.fillText('متأخر عليك: ' + m(overdue) + '   ·   قيمة التعاقدات: ' + m(contracted), 1020, 650);
+      var ecT = (t.expected_cost === null || t.expected_cost === undefined || Number(t.expected_cost) === 0) ? null : Number(t.expected_cost);
+      var epT = ecT === null ? null : contracted - ecT;
+      ctx.fillText('الربح المتوقع: ' + (epT === null ? 'غير محسوب' : (epT < 0 ? 'متوقع خسارة ' + m(Math.abs(epT)) : m(epT))) +
+                   '   ·   متأخر عليك: ' + m(overdue) + '   ·   قيمة التعاقدات: ' + m(contracted), 1020, 650);
 
       ctx.strokeStyle = '#dde3ea'; ctx.beginPath(); ctx.moveTo(60, 680); ctx.lineTo(1020, 680); ctx.stroke();
 
@@ -675,9 +715,9 @@
       list.slice(0, 4).forEach(function (p) {
         var pc = Number(p.collected) || 0, pk = Number(p.actual_cost) || 0;
         ctx.fillStyle = '#111a24'; ar(ctx, 24, 'bold'); ctx.textAlign = 'right';
-        ctx.fillText(String(p.name || 'مشروع').slice(0, 34), 1020, y);
+        ctx.fillText(latin(String(p.name || 'مشروع').slice(0, 34)), 1020, y);
         ctx.fillStyle = '#5c6a7a'; ar(ctx, 20);
-        ctx.fillText('اتحصّل ' + m(pc) + ' · اتصرف ' + m(pk) + ' · ربح ' + m(pc - pk), 1020, y + 30);
+        ctx.fillText(latin('اتحصّل ' + m(pc) + ' · اتصرف ' + m(pk) + ' · ربح ' + m(pc - pk)), 1020, y + 30);
         y += 68;
       });
 

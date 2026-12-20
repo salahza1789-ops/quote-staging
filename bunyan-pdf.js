@@ -735,6 +735,9 @@
       P.text(String(p.name || ''), PAPER_W / 2, 214, { size: 13, color: '#5c6a7a', align: 'center', dir: lang === 'en' ? 'ltr' : 'rtl' });
       P.line(PAPER_W / 2 - 60, 230, 120, 2, h.deep);
 
+      P.text((lang === 'en' ? 'No. ' : 'رقم المستند: ') + String(opts.no || '—'), lang === 'en' ? PAD : PAPER_W - PAD, 268, { size: 12, color: '#111a24', align: lang === 'en' ? 'left' : 'right' });
+      P.text((lang === 'en' ? 'Date: ' : 'التاريخ: ') + String(opts.date || '—'), lang === 'en' ? PAPER_W - PAD : PAD, 268, { size: 12, color: '#111a24', align: lang === 'en' ? 'right' : 'left', dir: 'ltr' });
+
       var rows = [
         [lang === 'en' ? 'Contract value' : 'قيمة التعاقد', money2(f.contracted)],
         [lang === 'en' ? 'Collected' : 'المحصّل', money2(f.collected)],
@@ -743,12 +746,16 @@
         [lang === 'en' ? 'Estimated cost' : 'التكلفة التقديرية', (f.expected_cost === null || f.expected_cost === undefined) ? '—' : money2(f.expected_cost)],
         [lang === 'en' ? 'Net cash (collected − cost)' : 'صافي النقد (المحصّل − التكلفة)', money2(f.profit)],
         [lang === 'en' ? 'Expected profit (contract − estimate)' : 'الربح المتوقع (التعاقد − التقديرية)',
-         (f.expected_cost === null || f.expected_cost === undefined) ? (lang === 'en' ? 'Not calculated' : 'غير محسوب')
-           : money2((Number(f.contracted) || 0) - (Number(f.expected_cost) || 0))],
-        [lang === 'en' ? 'Cash margin %' : 'هامش النقد %', f.margin_pct == null ? '—' : String(f.margin_pct)],
+         (function () {
+           if (f.expected_cost === null || f.expected_cost === undefined) return (lang === 'en' ? 'Not calculated' : 'غير محسوب');
+           var ep = (Number(f.contracted) || 0) - (Number(f.expected_cost) || 0);
+           if (ep < 0) return (lang === 'en' ? 'Expected loss ' : 'متوقع خسارة ') + money2(Math.abs(ep));
+           return money2(ep);
+         })()],
+        [lang === 'en' ? 'Cash margin %' : 'هامش النقد %', f.margin_pct == null ? '—' : (String(f.margin_pct) + '%')],
         [lang === 'en' ? 'Overdue' : 'المتأخرات', money2(f.overdue_total)]
       ];
-      var y = 300;
+      var y = 312;
       rows.forEach(function (r) {
         var right = lang === 'en' ? PAD : PAPER_W - PAD;
         var align = lang === 'en' ? 'left' : 'right';

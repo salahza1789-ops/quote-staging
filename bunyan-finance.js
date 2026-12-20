@@ -1,6 +1,7 @@
 /* بُنيان — Sprint 3 / بند ٥: شاشة المالية (دفعات، سندات قبض، مصروفات/سندات صرف، ربح لكل مشروع)
    ملف مستقل بيتحمّل بعد التطبيق — مفيش أي تعديل على index.html.
-   القاعدة: قيمة العقد مش ربح. الربح = المحصّل − التكلفة الفعلية، والحساب كله من السيرفر. */
+   القاعدة: قيمة العقد مش ربح. الربح = المحصّل − التكلفة الفعلية، والحساب كله من السيرفر.
+   التصميم: كلام بسيط الأول، والمصطلح المحاسبي صغير تحته. اللون مش الإشارة الوحيدة (فيه أسهم وكلام). */
 (function () {
   var tries = 0;
   function ready() {
@@ -22,6 +23,7 @@
 
     var CAT = { materials: 'خامات', labor: 'مصنعية', equipment: 'معدات', transport: 'نقل', permits: 'تصاريح', other: 'أخرى' };
     var METHOD = { cash: 'كاش', bank: 'تحويل بنكي', wallet: 'محفظة إلكترونية', cheque: 'شيك' };
+    var C = { in: '#1a7f4b', out: '#b42318', profit: '#8a6d1f', plain: '#5c6a7a' };
 
     function code() { try { return officeCode || ''; } catch (e) { return ''; } }
     async function rpc(name, args) {
@@ -32,15 +34,15 @@
     function pct(v) { return (v === null || v === undefined) ? '—' : String(v) + '%'; }
     function today() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
     function numOf(v) { return Number(String(v == null ? '' : v).replace(/[^\d.]/g, '')) || 0; }
-    /* ---------- تصدير Excel (CSV) — نفس أسلوب مكتبة البنود ---------- */
+    function say(msg, bad) { try { if (typeof toast === 'function') toast(msg); } catch (e) { } var s = el('finStatus'); if (s) { s.textContent = msg; s.className = 'status' + (bad ? ' error' : ''); } }
+
+    /* ---------- تصدير Excel (CSV) ---------- */
     function csvCell(v) {
       var t = String(v == null ? '' : v);
       if (/[",\r\n]/.test(t)) return '"' + t.replace(/"/g, '""') + '"';
       return t;
     }
-    function toCsv(rows) {
-      return rows.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n') + '\r\n';
-    }
+    function toCsv(rows) { return rows.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n') + '\r\n'; }
     function downloadCsv(name, rows) {
       var blob = new Blob(['\uFEFF' + toCsv(rows)], { type: 'text/csv;charset=utf-8' });
       var url = URL.createObjectURL(blob);
@@ -49,14 +51,30 @@
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
     }
-    function stamp() {
-      var d = new Date();
-      return d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+    function stamp() { var d = new Date(); return d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0'); }
+
+    /* ---------- كروت الأرقام ---------- */
+    /* big = الرقم الكبير، plain = سطر بسيط يشرحه، term = المصطلح المحاسبي الصغير، tone = لون + سهم */
+    function bigCard(o) {
+      var tone = o.tone === 'in' ? C.in : (o.tone === 'out' ? C.out : (o.tone === 'profit' ? C.profit : '#1f3a5f'));
+      var arrow = o.tone === 'in' ? '↓ ' : (o.tone === 'out' ? '↑ ' : '');
+      return '<div class="stat" style="border-inline-start:5px solid ' + tone + '">' +
+        '<div class="k" style="font-size:13.5px">' + e0(o.title) + '</div>' +
+        '<div class="v" style="font-size:30px;color:' + tone + '">' + arrow + e0(o.value) + '</div>' +
+        '<div class="n" style="font-size:12.5px;line-height:1.6">' + e0(o.plain) + '</div>' +
+        (o.term ? '<div class="n" style="font-size:11px;opacity:.65">' + e0(o.term) + '</div>' : '') +
+        '</div>';
+    }
+    function smallCard(o) {
+      var tone = o.tone === 'in' ? C.in : (o.tone === 'out' ? C.out : (o.tone === 'profit' ? C.profit : '#1f3a5f'));
+      return '<div class="stat">' +
+        '<div class="k" style="font-size:12.5px">' + e0(o.title) + '</div>' +
+        '<div class="v" style="font-size:19px;color:' + tone + '">' + e0(o.value) + '</div>' +
+        '<div class="n" style="font-size:12px;line-height:1.55">' + e0(o.plain) + '</div>' +
+        '</div>';
     }
 
-    function say(msg, bad) { try { if (typeof toast === 'function') toast(msg); } catch (e) { } var s = el('finStatus'); if (s) { s.textContent = msg; s.className = 'status' + (bad ? ' error' : ''); } }
-
-    /* ---------- الهيكل: زرار في القائمة + شاشة ---------- */
+    /* ---------- الهيكل ---------- */
     function mount() {
       if (document.querySelector('[data-pane="finance"]')) return true;
       var projPane = document.querySelector('[data-pane="projects"]');
@@ -68,7 +86,7 @@
         b.type = 'button';
         b.className = 'navbtn';
         b.id = 'navFinance';
-        b.innerHTML = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h18v12H3z"/><path d="M3 11h18"/><circle cx="8" cy="15" r="1.4"/></svg><span>المالية</span>';
+        b.innerHTML = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h18v12H3z"/><path d="M3 11h18"/><circle cx="8" cy="15" r="1.4"/></svg><span>الفلوس</span>';
         nav.parentNode.insertBefore(b, nav.nextSibling);
         b.addEventListener('click', function (ev) { ev.preventDefault(); showFinance(); });
       }
@@ -79,10 +97,10 @@
       sec.hidden = true;
       sec.innerHTML =
         '<section class="panel">' +
-        '  <h2>المالية</h2>' +
-        '  <p class="hint">قيمة العقد مش ربح. الربح هنا = اللي اتحصّل فعلاً ناقص التكلفة الفعلية (المصروفات). الدفعات المتأخرة بتظهر لوحدها.</p>' +
+        '  <h2>فلوس المشاريع</h2>' +
+        '  <p class="hint">بالحساب البسيط: اللي دخل حسابك، اللي صرفته، واللي لسه هيجيلك. قيمة التعاقد لوحدها مش ربح.</p>' +
         '  <div id="finTotals" class="stats"></div>' +
-        '  <div class="actions"><button type="button" id="finRefresh">تحديث</button><button type="button" id="finExportCsv">تصدير Excel (CSV)</button></div>' +
+        '  <div class="actions"><button type="button" id="finRefresh">تحديث الأرقام</button><button type="button" id="finExportCsv">تصدير Excel (CSV)</button></div>' +
         '  <p class="status" id="finStatus"></p>' +
         '  <div class="quote-list" id="finProjects"></div>' +
         '</section>' +
@@ -92,6 +110,8 @@
       el('finRefresh').addEventListener('click', function () { loadOverview(); if (FIN.projectId) openProject(FIN.projectId); });
       el('finExportCsv').addEventListener('click', exportOverviewCsv);
       el('finProjects').addEventListener('click', function (ev) {
+        var go = ev.target.closest ? ev.target.closest('[data-goto-projects]') : null;
+        if (go) { var p = document.querySelector('[data-goto="projects"]'); if (p) p.click(); return; }
         var b = ev.target.closest ? ev.target.closest('[data-finopen]') : null;
         if (b) openProject(b.getAttribute('data-finopen'));
       });
@@ -105,7 +125,7 @@
       var navs = document.querySelectorAll('.navbtn[data-goto]');
       for (var j = 0; j < navs.length; j++) navs[j].removeAttribute('aria-current');
       var mine = el('navFinance'); if (mine) mine.setAttribute('aria-current', 'page');
-      var t = el('tbTitle'); if (t) t.textContent = 'المالية';
+      var t = el('tbTitle'); if (t) t.textContent = 'الفلوس';
       window.scrollTo(0, 0);
       loadOverview();
     }
@@ -114,35 +134,63 @@
     async function loadOverview() {
       if (!code()) { say('افتح التطبيق من لينك المكتب أول.', true); return; }
       var d = await rpc('office_finance_overview', { p_code: code() });
-      if (!d || !d.ok) { say(d && d.error === 'busy' ? 'الخدمة مشغولة، جرّب تاني.' : 'مقدرناش نجيب بيانات المالية.', true); return; }
+      if (!d || !d.ok) { say(d && d.error === 'busy' ? 'الخدمة مشغولة، جرّب تاني بعد لحظة.' : 'مقدرناش نجيب أرقام الفلوس دلوقتي.', true); return; }
       FIN.data = d;
       var t = d.totals || {};
-      el('finTotals').innerHTML =
-        card('قيمة التعاقدات', m(t.contracted), 'مش ربح') +
-        card('المحصّل', m(t.collected), 'اللي دخل الخزنة') +
-        card('التكلفة الفعلية', m(t.actual_cost), 'من سندات الصرف') +
-        card('الربح', m(t.profit), 'المحصّل ناقص التكلفة الفعلية') +
-        card('متأخرات', m(t.overdue_total), 'دفعات فات ميعادها');
-      renderProjects(d.projects || []);
-    }
+      var contracted = Number(t.contracted) || 0, collected = Number(t.collected) || 0;
+      var cost = Number(t.actual_cost) || 0, profit = Number(t.profit) || 0, overdue = Number(t.overdue_total) || 0;
+      var left = Math.max(contracted - collected, 0);
 
-    function card(label, value, note) {
-      return '<div class="stat"><div class="k">' + e0(label) + '</div><div class="v">' + e0(value) + '</div><div class="n">' + e0(note) + '</div></div>';
+      el('finTotals').innerHTML =
+        '<div class="stats" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr))">' +
+        bigCard({ title: 'لسه هتاخد', value: m(left), tone: 'plain',
+                  plain: 'فلوس لسه ما وصلتش — الباقي من قيمة التعاقد.', term: 'الباقي على العميل' }) +
+        bigCard({ title: 'اللي اتحصّل', value: m(collected), tone: 'in',
+                  plain: 'الفلوس اللي دخلت حسابك فعلًا.', term: 'المحصّل' }) +
+        bigCard({ title: 'اللي صرفته', value: m(cost), tone: 'out',
+                  plain: 'فلوس خرجت منك على الشغل: خامات ومصنعية ونقل.', term: 'التكلفة الفعلية' }) +
+        '</div>' +
+        '<div class="stats" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-top:12px">' +
+        smallCard({ title: 'ربحك لحد دلوقتي', value: m(profit), tone: 'profit',
+                    plain: 'اللي اتحصّل ناقص اللي صرفته.' }) +
+        smallCard({ title: 'متأخر عليك', value: m(overdue), tone: overdue > 0 ? 'out' : 'plain',
+                    plain: overdue > 0 ? 'دفعات فات ميعادها ومحتاجة متابعة.' : 'مفيش دفعات فات ميعادها.' }) +
+        smallCard({ title: 'قيمة التعاقدات', value: m(contracted), tone: 'plain',
+                    plain: 'إجمالي اللي اتفقت عليه — ده مش ربح.' }) +
+        '</div>';
+
+      renderProjects(d.projects || []);
     }
 
     function renderProjects(list) {
       var box = el('finProjects');
       if (!list.length) {
-        box.innerHTML = '<p class="hint">مفيش مشاريع لسه. حوّل عرض مقبول لمشروع من شاشة المشاريع، وبعدها الدفعات والمصروفات هتتسجل هنا.</p>';
+        box.innerHTML = '<div class="panel" style="text-align:center;padding:26px 18px">' +
+          '<div style="font-size:34px">📋</div>' +
+          '<h3 style="margin:8px 0">لسه مفيش مشاريع</h3>' +
+          '<p class="hint">أول ما تحوّل عرض سعر مقبول لمشروع، هتلاقي هنا مين دفع ومين لسه، وإيه اللي صرفته وإيه ربحك.</p>' +
+          '<div class="actions" style="justify-content:center"><button type="button" class="primary" data-goto-projects="1">روح للمشاريع وابدأ</button></div>' +
+          '</div>';
         return;
       }
-      box.innerHTML = list.map(function (p) {
-        var contracted = Number(p.contracted) || 0, collected = Number(p.collected) || 0, cost = Number(p.actual_cost) || 0;
-        var profit = collected - cost, overdue = Number(p.overdue_total) || 0;
-        return '<div class="quote-row">' +
-          '<div><b>' + e0(p.name || 'مشروع') + '</b><div class="meta">' + e0(p.client_name || 'من غير عميل') + ' · تعاقد ' + e0(m(contracted)) + '</div></div>' +
-          '<div class="meta">محصّل ' + e0(m(collected)) + ' · تكلفة ' + e0(m(cost)) + ' · ربح <b>' + e0(m(profit)) + '</b>' + (overdue > 0 ? ' · <span style="color:#b42318">متأخر ' + e0(m(overdue)) + '</span>' : '') + '</div>' +
-          '<button type="button" class="primary" data-finopen="' + e0(p.id) + '">التفاصيل</button>' +
+      box.innerHTML = '<h3 style="margin:18px 0 8px">مشروع مشروع</h3>' + list.map(function (p) {
+        var contracted = Number(p.contracted) || 0, collected = Number(p.collected) || 0;
+        var cost = Number(p.actual_cost) || 0, overdue = Number(p.overdue_total) || 0;
+        var profit = collected - cost, left = Math.max(contracted - collected, 0);
+        return '<div class="quote-row" style="align-items:flex-start">' +
+          '<div style="min-width:160px">' +
+          '  <b>' + e0(p.name || 'مشروع') + '</b>' +
+          '  <div class="meta">' + e0(p.client_name || 'من غير عميل') + '</div>' +
+          '  <div class="meta">اتفقنا على ' + e0(m(contracted)) + '</div>' +
+          (overdue > 0 ? '  <div class="meta" style="color:' + C.out + '"><b>● متأخر ' + e0(m(overdue)) + '</b></div>' : '') +
+          '</div>' +
+          '<div class="meta" style="flex:1;min-width:220px;line-height:1.9">' +
+          '  <span style="color:' + C.in + '">↓ اتحصّل <b>' + e0(m(collected)) + '</b></span> · ' +
+          '  <span style="color:' + C.out + '">↑ اتصرف <b>' + e0(m(cost)) + '</b></span><br>' +
+          '  <span style="color:' + C.profit + '">ربحك <b>' + e0(m(profit)) + '</b></span> · ' +
+          '  <span>لسه هتاخد <b>' + e0(m(left)) + '</b></span>' +
+          '</div>' +
+          '<button type="button" class="primary" data-finopen="' + e0(p.id) + '">افتح التفاصيل</button>' +
           '</div>';
       }).join('');
     }
@@ -154,8 +202,7 @@
       list.forEach(function (p) {
         var contracted = Number(p.contracted) || 0, collected = Number(p.collected) || 0;
         var cost = Number(p.actual_cost) || 0, overdue = Number(p.overdue_total) || 0;
-        rows.push([p.name || '', p.client_name || '', p.status || '',
-                   contracted, collected, cost, collected - cost, overdue]);
+        rows.push([p.name || '', p.client_name || '', p.status || '', contracted, collected, cost, collected - cost, overdue]);
       });
       var t = (FIN.data && FIN.data.totals) || {};
       rows.push([]);
@@ -173,7 +220,7 @@
       box.hidden = false;
       box.innerHTML = '<h2>تفاصيل المشروع</h2><p class="status">بيحمّل…</p>';
       var f = await rpc('office_finance_project', { p_code: code(), p_project_id: pid });
-      if (!f || !f.ok) { box.innerHTML = '<h2>تفاصيل المشروع</h2><p class="status error">مقدرناش نجيب حساب المشروع.</p>'; return; }
+      if (!f || !f.ok) { box.innerHTML = '<h2>تفاصيل المشروع</h2><p class="status error">مقدرناش نجيب حساب المشروع دلوقتي.</p>'; return; }
       var pays = await rpc('office_payments_list', { p_code: code(), p_project_id: pid });
       var exps = await rpc('office_expenses_list', { p_code: code(), p_project_id: pid });
       var recs = await rpc('office_receipts_list', { p_code: code(), p_project_id: pid });
@@ -182,39 +229,69 @@
     }
 
     function renderDetail(f, pays, exps, recs) {
+      FIN.lastF = f; FIN.lastPays = pays; FIN.lastRecs = recs; FIN.lastExps = exps;
       var box = el('finDetail');
       var p = f.project || {};
+      var profit = Number(f.profit) || 0;
+      var overdue = Number(f.overdue_total) || 0;
+      var hasExpected = !(f.expected_cost === null || f.expected_cost === undefined);
+
       var html = '<h2>' + e0(p.name || 'مشروع') + '</h2>' +
         '<div class="actions"><button type="button" id="finExportProject">تصدير حركة المشروع (CSV)</button></div>' +
-        '<p class="hint">كل رقم هنا محسوب على السيرفر من السندات الفعلية، مش من قيمة العقد.</p>' +
-        '<div class="stats">' +
-        card('قيمة التعاقد', m(f.contracted), 'اللي اتفق عليه') +
-        card('المحصّل', m(f.collected), 'سندات القبض') +
-        card('الباقي على العميل', m(f.remaining), 'تعاقد − محصّل') +
-        card('التكلفة الفعلية', m(f.actual_cost), 'سندات الصرف') +
-        card('التكلفة التقديرية', (f.expected_cost === null || f.expected_cost === undefined) ? '—' : m(f.expected_cost), (f.expected_cost === null || f.expected_cost === undefined) ? 'اربط المشروع بعرض' : 'من بنود العرض') +
-        card('الربح', m(f.profit), 'المحصّل ناقص التكلفة الفعلية') +
-        card('هامش الربح', pct(f.margin_pct), 'من المحصّل') +
-        card('متأخرات', m(f.overdue_total), (f.overdue_count || 0) + ' دفعة متأخرة') +
-        (f.cost_variance === null || f.cost_variance === undefined ? '' : card('الفرق عن التقديري', m(f.cost_variance), 'فعلي − تقديري')) +
+        '<p class="hint">كل رقم هنا جاي من السندات اللي اتسجلت فعلًا، مش من قيمة التعاقد.</p>' +
+
+        '<div class="stats" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr))">' +
+        bigCard({ title: 'لسه هتاخد', value: m(f.remaining), tone: 'plain',
+                  plain: 'الباقي من قيمة التعاقد لسه ما دخلش حسابك.', term: 'الباقي على العميل' }) +
+        bigCard({ title: 'اللي اتحصّل', value: m(f.collected), tone: 'in',
+                  plain: 'الفلوس اللي دخلت حسابك فعلًا (سندات القبض).', term: 'المحصّل' }) +
+        bigCard({ title: 'اللي صرفته', value: m(f.actual_cost), tone: 'out',
+                  plain: 'فلوس خرجت منك على المشروع (سندات الصرف).', term: 'التكلفة الفعلية' }) +
+        '</div>' +
+
+        '<div class="stats" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-top:12px">' +
+        smallCard({ title: 'ربحك لحد دلوقتي', value: m(profit), tone: 'profit',
+                    plain: 'اللي اتحصّل ناقص اللي صرفته — مش قيمة العقد.' }) +
+        smallCard({ title: 'من كل ١٠٠ جنيه دخلت', value: pct(f.margin_pct),
+                    plain: 'كام جنيه فضل معاك بعد المصروفات.' }) +
+        smallCard({ title: 'متأخر عليك', value: m(overdue), tone: overdue > 0 ? 'out' : 'plain',
+                    plain: overdue > 0 ? ('فيه ' + (f.overdue_count || 0) + ' دفعة فات ميعادها.') : 'مفيش دفعات فات ميعادها.' }) +
+        (hasExpected
+          ? smallCard({ title: 'كنت متوقع تصرف', value: m(f.expected_cost), plain: 'التكلفة التقديرية من بنود العرض.' })
+          : smallCard({ title: 'كنت متوقع تصرف', value: '—', plain: 'اربط المشروع بعرض سعر عشان تظهر المقارنة.' })) +
+        (hasExpected
+          ? smallCard({ title: 'الفرق عن توقعك', value: m(f.cost_variance), tone: Number(f.cost_variance) > 0 ? 'out' : 'in',
+                        plain: Number(f.cost_variance) > 0 ? 'صرفت أكتر من اللي كنت متوقعه.' : 'صرفت أقل من اللي كنت متوقعه.' })
+          : '') +
         '</div>';
 
       /* الدفعات */
-      html += '<h3 style="margin:18px 0 8px">الدفعات المستحقة</h3>' +
-        '<div class="quote-list">' + (pays.length ? pays.map(function (x) {
+      html += '<h3 style="margin:20px 0 8px">دفعات لسه عليها</h3>';
+      if (pays.length) {
+        html += '<div class="quote-list">' + pays.map(function (x) {
           var rem = Number(x.remaining) || 0;
           return '<div class="quote-row">' +
-            '<div><b>' + e0(x.label || 'دفعة') + '</b><div class="meta">مستحق ' + e0(x.due_date || 'بدون تاريخ') + (x.overdue ? ' · <span style="color:#b42318">متأخرة</span>' : '') + '</div></div>' +
-            '<div class="meta">' + e0(m(x.amount)) + ' · اتحصّل ' + e0(m(x.paid_amount)) + ' · باقي ' + e0(m(rem)) + '</div>' +
-            (rem > 0 ? '<button type="button" class="primary" data-receipt="' + e0(x.id) + '" data-rem="' + rem + '">سند قبض</button>' : '<span class="meta">خلصت</span>') +
+            '<div><b>' + e0(x.label || 'دفعة') + '</b><div class="meta">' + (x.due_date ? ('مستحق يوم ' + e0(x.due_date)) : 'من غير تاريخ') +
+            (x.overdue ? ' · <b style="color:' + C.out + '">● متأخرة</b>' : '') + '</div></div>' +
+            '<div class="meta" style="line-height:1.9">' + e0(m(x.amount)) + ' من الاتفاق · ' +
+            '<span style="color:' + C.in + '">دخل منها ' + e0(m(x.paid_amount)) + '</span> · ' +
+            '<b>فاضل ' + e0(m(rem)) + '</b></div>' +
+            (rem > 0 ? '<button type="button" class="primary" data-receipt="' + e0(x.id) + '" data-rem="' + rem + '">سجّل قبض</button>' : '<span class="meta">اتحصّلت بالكامل</span>') +
             '</div>';
-        }).join('') : '<p class="hint">مفيش دفعات مسجلة.</p>') + '</div>' +
-        '<div id="finReceiptForm" hidden style="margin-top:10px">' +
+        }).join('') + '</div>';
+      } else {
+        html += '<div class="panel" style="padding:16px">' +
+          '<p class="hint" style="margin:0 0 10px">لسه مفيش دفعات مسجلة على المشروع ده. ابدأ بأول دفعة (مقدم مثلًا) عشان تعرف تتابع الباقي.</p>' +
+          '<div class="actions"><button type="button" class="primary" id="finAddPay">أضف أول دفعة</button></div></div>';
+      }
+      html += '<div id="finReceiptForm" hidden style="margin-top:10px">' +
         '  <label class="field">مبلغ سند القبض<input id="frAmount" inputmode="decimal" placeholder="0"></label>' +
         '  <div class="actions"><button type="button" class="primary" id="frSave">إصدار السند</button><button type="button" id="frCancel">إلغاء</button></div>' +
-        '</div>' +
-        '<div class="actions"><button type="button" id="finAddPay">أضف دفعة</button></div>' +
-        '<div id="finPayForm" hidden style="margin-top:10px">' +
+        '</div>';
+      if (pays.length) {
+        html += '<div class="actions"><button type="button" id="finAddPay">أضف دفعة</button></div>';
+      }
+      html += '<div id="finPayForm" hidden style="margin-top:10px">' +
         '  <label class="field">اسم الدفعة<input id="fpLabel" placeholder="دفعة مقدمة" value="دفعة"></label>' +
         '  <label class="field">المبلغ<input id="fpAmount" inputmode="decimal" placeholder="0"></label>' +
         '  <label class="field">تاريخ الاستحقاق<input id="fpDue" type="date" value="' + today() + '"></label>' +
@@ -222,14 +299,14 @@
         '</div>';
 
       /* المصروفات */
-      html += '<h3 style="margin:18px 0 8px">المصروفات (سندات الصرف)</h3>' +
+      html += '<h3 style="margin:20px 0 8px">اللي صرفته</h3>' +
         '<div class="quote-list">' + (exps.length ? exps.map(function (x) {
           return '<div class="quote-row">' +
             '<div><b>' + e0(CAT[x.category] || x.category) + '</b><div class="meta">سند ' + e0(x.voucher_no) + ' · ' + e0(x.spent_at) + (x.beneficiary ? ' · ' + e0(x.beneficiary) : '') + '</div></div>' +
-            '<div class="meta">' + e0(m(x.amount)) + '</div>' +
+            '<div class="meta" style="color:' + C.out + '">↑ ' + e0(m(x.amount)) + '</div>' +
             '<button type="button" data-exdel="' + e0(x.id) + '">امسح</button>' +
             '</div>';
-        }).join('') : '<p class="hint">مفيش مصروفات مسجلة.</p>') + '</div>' +
+        }).join('') : '<p class="hint">لسه مفيش مصروفات مسجلة. سجّل أول مصروف عشان الربح يبقى حقيقي مش تقديري.</p>') + '</div>' +
         '<div class="actions"><button type="button" id="finAddExp">أضف مصروف</button></div>' +
         '<div id="finExpForm" hidden style="margin-top:10px">' +
         '  <label class="field">النوع<select id="feCat">' + Object.keys(CAT).map(function (k) { return '<option value="' + k + '">' + CAT[k] + '</option>'; }).join('') + '</select></label>' +
@@ -240,13 +317,18 @@
         '</div>';
 
       /* سندات القبض */
-      html += '<h3 style="margin:18px 0 8px">سندات القبض</h3>' +
+      html += '<h3 style="margin:20px 0 8px">سندات القبض</h3>' +
         '<div class="quote-list">' + (recs.length ? recs.map(function (x) {
-          return '<div class="quote-row"><div><b>سند قبض رقم ' + e0(x.receipt_no) + '</b><div class="meta">' + e0(x.received_at) + (x.payment_label ? ' · ' + e0(x.payment_label) : '') + (x.method ? ' · ' + e0(METHOD[x.method] || x.method) : '') + '</div></div><div class="meta">' + e0(m(x.amount)) + '</div></div>';
+          return '<div class="quote-row"><div><b>سند قبض رقم ' + e0(x.receipt_no) + '</b><div class="meta">' + e0(x.received_at) + (x.payment_label ? ' · ' + e0(x.payment_label) : '') + (x.method ? ' · ' + e0(METHOD[x.method] || x.method) : '') + '</div></div><div class="meta" style="color:' + C.in + '">↓ ' + e0(m(x.amount)) + '</div></div>';
         }).join('') : '<p class="hint">مفيش سندات قبض لسه.</p>') + '</div>';
 
       box.innerHTML = html;
-      el('finAddPay').addEventListener('click', function () { el('finPayForm').hidden = false; });
+      wireDetail();
+    }
+
+    function wireDetail() {
+      var addPay = el('finAddPay');
+      if (addPay) addPay.addEventListener('click', function () { el('finPayForm').hidden = false; });
       el('fpCancel').addEventListener('click', function () { el('finPayForm').hidden = true; });
       el('fpSave').addEventListener('click', savePayment);
       el('finAddExp').addEventListener('click', function () { el('finExpForm').hidden = false; });
@@ -254,11 +336,12 @@
       el('feSave').addEventListener('click', saveExpense);
       el('frCancel').addEventListener('click', function () { FIN.receiptFor = ''; el('finReceiptForm').hidden = true; });
       el('frSave').addEventListener('click', saveReceipt);
-      el('finExportProject').addEventListener('click', function () { exportProjectCsv(f, pays, recs, exps); });
+      el('finExportProject').addEventListener('click', function () { exportProjectCsv(FIN.lastF, FIN.lastPays, FIN.lastRecs, FIN.lastExps); });
     }
 
     function exportProjectCsv(f, pays, recs, exps) {
-      var p = (f && f.project) || {};
+      f = f || {}; pays = pays || []; recs = recs || []; exps = exps || [];
+      var p = f.project || {};
       var rows = [['تقرير مشروع', p.name || '']];
       rows.push(['قيمة التعاقد', Number(f.contracted) || 0]);
       rows.push(['المحصّل', Number(f.collected) || 0]);
@@ -269,14 +352,14 @@
       rows.push(['المتأخرات', Number(f.overdue_total) || 0]);
       rows.push([]);
       rows.push(['النوع', 'التاريخ', 'البيان', 'المبلغ', 'ملاحظة']);
-      (pays || []).forEach(function (x) {
+      pays.forEach(function (x) {
         rows.push(['دفعة مستحقة', x.due_date || '', x.label || '', Number(x.amount) || 0,
                    'مدفوع ' + (Number(x.paid_amount) || 0) + (x.overdue ? ' — متأخرة' : '')]);
       });
-      (recs || []).forEach(function (x) {
+      recs.forEach(function (x) {
         rows.push(['سند قبض ' + (x.receipt_no || ''), x.received_at || '', x.payment_label || '', Number(x.amount) || 0, x.note || '']);
       });
-      (exps || []).forEach(function (x) {
+      exps.forEach(function (x) {
         rows.push(['مصروف ' + (x.voucher_no || ''), x.spent_at || '', CAT[x.category] || x.category || '', Number(x.amount) || 0, x.beneficiary || '']);
       });
       downloadCsv('حركة-مشروع-' + String(p.name || '').replace(/[\\/:*?"<>|]/g, '') + '-' + stamp() + '.csv', rows);
@@ -346,10 +429,7 @@
       }
     }
 
-    /* ---------- التشغيل ---------- */
-    function start() {
-      if (!mount()) { setTimeout(start, 400); }
-    }
+    function start() { if (!mount()) setTimeout(start, 400); }
     start();
   }
 })();

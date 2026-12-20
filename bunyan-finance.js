@@ -100,16 +100,17 @@
         '  <h2>الإدارة المالية</h2>' +
         '  <p class="hint">بالحساب البسيط: اللي دخل حسابك، اللي صرفته، واللي لسه هيجيلك. قيمة التعاقد لوحدها مش ربح.</p>' +
         '  <div id="finTotals"></div>' +
-        '  <div class="actions"><button type="button" id="finRefresh">تحديث الأرقام</button><button type="button" id="finExportCsv">تصدير Excel (CSV)</button></div>' +
+        '  <div class="actions"><button type="button" id="finRefresh">تحديث الأرقام</button><button type="button" id="finExportCsv">تصدير Excel (CSV)</button><button type="button" id="finExportPng">صورة PNG</button></div>' +
         '  <p class="status" id="finStatus"></p>' +
         '  <div class="quote-list" id="finProjects"></div>' +
         '</section>' +
         '<section class="panel" id="finDetail" hidden></section>';
       projPane.parentNode.insertBefore(sec, projPane.nextSibling);
 
-      el('finRefresh').addEventListener('click', function () { loadOverview(); if (FIN.projectId) openProject(FIN.projectId); });
-      el('finExportCsv').addEventListener('click', exportOverviewCsv);
-      el('finExportPng').addEventListener('click', summaryPng);
+      function on(id, fn) { var x = el(id); if (x) x.addEventListener('click', fn); }
+      on('finRefresh', function () { loadOverview(); if (FIN.projectId) openProject(FIN.projectId); });
+      on('finExportCsv', exportOverviewCsv);
+      on('finExportPng', summaryPng);
       el('finProjects').addEventListener('click', function (ev) {
         var go = ev.target.closest ? ev.target.closest('[data-goto-projects]') : null;
         if (go) { var p = document.querySelector('[data-goto="projects"]'); if (p) p.click(); return; }
@@ -341,10 +342,11 @@
       el('finAddExp').addEventListener('click', function () { el('finExpForm').hidden = false; });
       el('feCancel').addEventListener('click', function () { el('finExpForm').hidden = true; });
       el('feSave').addEventListener('click', saveExpense);
-      el('frCancel').addEventListener('click', function () { FIN.receiptFor = ''; el('finReceiptForm').hidden = true; });
-      el('frSave').addEventListener('click', saveReceipt);
-      el('finExportProject').addEventListener('click', function () { exportProjectCsv(FIN.lastF, FIN.lastPays, FIN.lastRecs, FIN.lastExps); });
-      el('finProfitPdf').addEventListener('click', profitPdf);
+      var g = function (id, fn) { var x = el(id); if (x) x.addEventListener('click', fn); };
+      g('frCancel', function () { FIN.receiptFor = ''; el('finReceiptForm').hidden = true; });
+      g('frSave', saveReceipt);
+      g('finExportProject', function () { exportProjectCsv(FIN.lastF, FIN.lastPays, FIN.lastRecs, FIN.lastExps); });
+      g('finProfitPdf', profitPdf);
     }
 
     function exportProjectCsv(f, pays, recs, exps) {

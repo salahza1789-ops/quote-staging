@@ -99,7 +99,7 @@
         '<section class="panel">' +
         '  <h2>فلوس المشاريع</h2>' +
         '  <p class="hint">بالحساب البسيط: اللي دخل حسابك، اللي صرفته، واللي لسه هيجيلك. قيمة التعاقد لوحدها مش ربح.</p>' +
-        '  <div id="finTotals" class="stats"></div>' +
+        '  <div id="finTotals"></div>' +
         '  <div class="actions"><button type="button" id="finRefresh">تحديث الأرقام</button><button type="button" id="finExportCsv">تصدير Excel (CSV)</button></div>' +
         '  <p class="status" id="finStatus"></p>' +
         '  <div class="quote-list" id="finProjects"></div>' +
@@ -177,20 +177,25 @@
         var contracted = Number(p.contracted) || 0, collected = Number(p.collected) || 0;
         var cost = Number(p.actual_cost) || 0, overdue = Number(p.overdue_total) || 0;
         var profit = collected - cost, left = Math.max(contracted - collected, 0);
-        return '<div class="quote-row" style="align-items:flex-start">' +
-          '<div style="min-width:160px">' +
-          '  <b>' + e0(p.name || 'مشروع') + '</b>' +
-          '  <div class="meta">' + e0(p.client_name || 'من غير عميل') + '</div>' +
-          '  <div class="meta">اتفقنا على ' + e0(m(contracted)) + '</div>' +
-          (overdue > 0 ? '  <div class="meta" style="color:' + C.out + '"><b>● متأخر ' + e0(m(overdue)) + '</b></div>' : '') +
+        function chip(color, label, value) {
+          return '<div style="min-width:120px"><div style="font-size:12px;color:' + C.plain + '">' + label + '</div>' +
+                 '<div style="font-size:17px;font-weight:800;color:' + color + '">' + value + '</div></div>';
+        }
+        return '<div style="border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:10px;background:#fff">' +
+          '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">' +
+          '  <div>' +
+          '    <div style="font-weight:800;font-size:16px">' + e0(p.name || 'مشروع') + '</div>' +
+          '    <div class="meta">' + e0(p.client_name || 'من غير عميل') + ' · اتفقنا على ' + e0(m(contracted)) + '</div>' +
+          (overdue > 0 ? '    <div class="meta" style="color:' + C.out + ';font-weight:700">● متأخر ' + e0(m(overdue)) + ' — محتاج متابعة</div>' : '') +
+          '  </div>' +
+          '  <button type="button" class="primary" data-finopen="' + e0(p.id) + '">افتح التفاصيل</button>' +
           '</div>' +
-          '<div class="meta" style="flex:1;min-width:220px;line-height:1.9">' +
-          '  <span style="color:' + C.in + '">↓ اتحصّل <b>' + e0(m(collected)) + '</b></span> · ' +
-          '  <span style="color:' + C.out + '">↑ اتصرف <b>' + e0(m(cost)) + '</b></span><br>' +
-          '  <span style="color:' + C.profit + '">ربحك <b>' + e0(m(profit)) + '</b></span> · ' +
-          '  <span>لسه هتاخد <b>' + e0(m(left)) + '</b></span>' +
+          '<div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)">' +
+          chip(C.in, '↓ اللي اتحصّل', m(collected)) +
+          chip(C.out, '↑ اللي صرفته', m(cost)) +
+          chip(C.profit, 'ربحك', m(profit)) +
+          chip('#1f3a5f', 'لسه هتاخد', m(left)) +
           '</div>' +
-          '<button type="button" class="primary" data-finopen="' + e0(p.id) + '">افتح التفاصيل</button>' +
           '</div>';
       }).join('');
     }

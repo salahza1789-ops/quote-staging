@@ -741,8 +741,11 @@
         [lang === 'en' ? 'Remaining on client' : 'الباقي على العميل', money2(f.remaining)],
         [lang === 'en' ? 'Actual cost' : 'التكلفة الفعلية', money2(f.actual_cost)],
         [lang === 'en' ? 'Estimated cost' : 'التكلفة التقديرية', (f.expected_cost === null || f.expected_cost === undefined) ? '—' : money2(f.expected_cost)],
-        [lang === 'en' ? 'Profit (collected − cost)' : 'الربح (المحصّل − التكلفة)', money2(f.profit)],
-        [lang === 'en' ? 'Margin %' : 'هامش الربح %', f.margin_pct == null ? '—' : String(f.margin_pct)],
+        [lang === 'en' ? 'Net cash (collected − cost)' : 'صافي النقد (المحصّل − التكلفة)', money2(f.profit)],
+        [lang === 'en' ? 'Expected profit (contract − estimate)' : 'الربح المتوقع (التعاقد − التقديرية)',
+         (f.expected_cost === null || f.expected_cost === undefined) ? (lang === 'en' ? 'Not calculated' : 'غير محسوب')
+           : money2((Number(f.contracted) || 0) - (Number(f.expected_cost) || 0))],
+        [lang === 'en' ? 'Cash margin %' : 'هامش النقد %', f.margin_pct == null ? '—' : String(f.margin_pct)],
         [lang === 'en' ? 'Overdue' : 'المتأخرات', money2(f.overdue_total)]
       ];
       var y = 300;

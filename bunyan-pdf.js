@@ -688,7 +688,7 @@
 
       /* رقم المستند والتاريخ */
       P.text((lang === 'en' ? 'No. ' : 'رقم السند: ') + String(d.no || '—'), lang === 'en' ? PAD : PAPER_W - PAD, 268, { size: 12, color: '#111a24', align: lang === 'en' ? 'left' : 'right' });
-      P.text((lang === 'en' ? 'Date: ' : 'التاريخ: ') + String(d.date || '—'), lang === 'en' ? PAPER_W - PAD : PAD, 268, { size: 12, color: '#111a24', align: lang === 'en' ? 'right' : 'left', dir: 'ltr' });
+      P.text((lang === 'en' ? 'Date: ' : 'التاريخ: ') + '\u202A' + String(d.date || '—') + '\u202C', lang === 'en' ? PAPER_W - PAD : PAD, 268, { size: 12, color: '#111a24', align: lang === 'en' ? 'right' : 'left', dir: 'ltr' });
 
       var y = 322;
       y = finRow(P, lang, y, isReceipt ? (lang === 'en' ? 'Received from' : 'استلمنا من') : (lang === 'en' ? 'Paid to' : 'صرفنا إلى'), d.person, h.deep);
@@ -736,7 +736,7 @@
       P.line(PAPER_W / 2 - 60, 230, 120, 2, h.deep);
 
       P.text((lang === 'en' ? 'No. ' : 'رقم المستند: ') + String(opts.no || '—'), lang === 'en' ? PAD : PAPER_W - PAD, 268, { size: 12, color: '#111a24', align: lang === 'en' ? 'left' : 'right' });
-      P.text((lang === 'en' ? 'Date: ' : 'التاريخ: ') + String(opts.date || '—'), lang === 'en' ? PAPER_W - PAD : PAD, 268, { size: 12, color: '#111a24', align: lang === 'en' ? 'right' : 'left', dir: 'ltr' });
+      P.text((lang === 'en' ? 'Date: ' : 'التاريخ: ') + '\u202A' + String(opts.date || '—') + '\u202C', lang === 'en' ? PAPER_W - PAD : PAD, 268, { size: 12, color: '#111a24', align: lang === 'en' ? 'right' : 'left', dir: 'ltr' });
 
       var rows = [
         [lang === 'en' ? 'Contract value' : 'قيمة التعاقد', money2(f.contracted)],

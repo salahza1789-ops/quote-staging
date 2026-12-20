@@ -5,12 +5,12 @@ window.BUNYAN_CONFIG = { url: 'https://suwdvlcjuifbwuwchoiv.supabase.co', key: '
 /* بصمة النسخة: بتتغيّر مع أي تعديل في ملفات الوحدات.
    الـservice worker بقى بيجيب ملفات الكود من الشبكة الأول (no-store)،
    فالبصمة دي مجرد تأكيد إضافي — بتمنع كاش المتصفح في أول زيارة كمان. */
-window.BUNYAN_BUILD = '20261219-1836';
+window.BUNYAN_BUILD = '20261220-1430';
 
 /* تحميل الوحدات المستقلة — كل وحدة في ملف لوحدها عشان index.html يفضل زي ما هو */
 (function () {
     var build = window.BUNYAN_BUILD || '1';
-    ['bunyan-items.js', 'bunyan-pdf.js'].forEach(function (name) {
+    ['bunyan-items.js', 'bunyan-pdf.js', 'bunyan-finance.js'].forEach(function (name) {
         var s = document.createElement('script');
         s.src = name + '?v=' + build;
         s.async = true;

@@ -710,21 +710,26 @@
       ctx.fillStyle = '#1f3a5f'; ar(ctx, 28, 'bold');
       var pj = ((FIN.data && FIN.data.projects) || []).filter(function (p) { return p.expected_cost !== null && p.expected_cost !== undefined; });
       var epT = pj.length ? pj.reduce(function (a, p) { return a + (Number(p.contracted) || 0) - Number(p.expected_cost); }, 0) : null;
-      ctx.fillText('الربح المتوقع: ' + (epT === null ? 'غير محسوب' : (epT < 0 ? 'متوقع خسارة ' + m(Math.abs(epT)) : m(epT))) +
-                   '   ·   متأخر عليك: ' + m(overdue) + '   ·   قيمة التعاقدات: ' + m(contracted), 1020, 650);
+      ctx.fillText('الربح المتوقع: ' + (epT === null ? 'غير محسوب' : (epT < 0 ? 'متوقع خسارة ' + m(Math.abs(epT)) : m(epT))), 1020, 640);
+      ctx.fillStyle = '#5c6a7a'; ar(ctx, 24);
+      ctx.fillText('متأخر عليك: ' + m(overdue) + '   ·   قيمة التعاقدات: ' + m(contracted), 1020, 676);
 
-      ctx.strokeStyle = '#dde3ea'; ctx.beginPath(); ctx.moveTo(60, 680); ctx.lineTo(1020, 680); ctx.stroke();
+      ctx.strokeStyle = '#dde3ea'; ctx.beginPath(); ctx.moveTo(60, 700); ctx.lineTo(1020, 700); ctx.stroke();
 
       ctx.fillStyle = '#1f3a5f'; ar(ctx, 26, 'bold');
-      ctx.fillText('المشاريع', 1020, 725);
-      var y = 775;
+      ctx.fillText('المشاريع', 1020, 742);
+      var y = 790;
       list.slice(0, 4).forEach(function (p) {
         var pc = Number(p.collected) || 0, pk = Number(p.actual_cost) || 0;
         ctx.fillStyle = '#111a24'; ar(ctx, 24, 'bold'); ctx.textAlign = 'right';
         ctx.fillText(latin(String(p.name || 'مشروع').slice(0, 34)), 1020, y);
+        var pec = (p.expected_cost === null || p.expected_cost === undefined) ? null : Number(p.expected_cost);
+        var pep = pec === null ? null : (Number(p.contracted) || 0) - pec;
         ctx.fillStyle = '#5c6a7a'; ar(ctx, 20);
-        ctx.fillText(latin('اتحصّل ' + m(pc) + ' · اتصرف ' + m(pk) + ' · ربح ' + m(pc - pk)), 1020, y + 30);
-        y += 68;
+        ctx.fillText(latin('اتحصّل ' + m(pc) + ' · اتصرف ' + m(pk) + ' · صافي النقد ' + m(pc - pk)), 1020, y + 30);
+        ctx.fillStyle = pep === null ? '#8a97a6' : (pep < 0 ? C.out : C.in);
+        ctx.fillText('الربح المتوقع: ' + (pep === null ? 'غير محسوب' : (pep < 0 ? 'متوقع خسارة ' + m(Math.abs(pep)) : m(pep))), 1020, y + 60);
+        y += 92;
       });
 
       ctx.fillStyle = '#9aa7b5'; ar(ctx, 20); ctx.textAlign = 'center';

@@ -1,12 +1,13 @@
 /* service worker: قشرة التطبيق فقط — مفيش أي بيانات مستخدم بتتخزن
    v4: ملفات الكود (js/css) بتيجي من الشبكة الأول دايماً (no-store) والكاش للطوارئ بس،
    فالتحديث بيوصل من أول تحميل من غير ما نرفع رقم نسخة يدوي. */
-const VERSION = 'bunyan-staging-shell-v4';
+const VERSION = 'bunyan-staging-shell-v5';
 const SHELL = [
     './',
     './config.js',
     './bunyan-items.js',
     './bunyan-pdf.js',
+    './bunyan-finance.js',
     './index.html',
     './supabase.js',
     './manifest.webmanifest',

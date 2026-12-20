@@ -109,6 +109,7 @@
 
       el('finRefresh').addEventListener('click', function () { loadOverview(); if (FIN.projectId) openProject(FIN.projectId); });
       el('finExportCsv').addEventListener('click', exportOverviewCsv);
+      el('finExportPng').addEventListener('click', summaryPng);
       el('finProjects').addEventListener('click', function (ev) {
         var go = ev.target.closest ? ev.target.closest('[data-goto-projects]') : null;
         if (go) { var p = document.querySelector('[data-goto="projects"]'); if (p) p.click(); return; }
@@ -599,6 +600,82 @@
       var blob = await makePdf([canvas]);
       var nm = ((FIN.lastF && FIN.lastF.project && FIN.lastF.project.name) || 'مشروع');
       savePdf(blob, 'تقرير-ربحية-' + String(nm).replace(/[\\/:*?"<>|]/g, '') + '.pdf');
+    }
+
+    /* ---------- صورة PNG للملخص (للإرسال على واتساب) ---------- */
+    function drawSummaryPng() {
+      var c = document.createElement('canvas');
+      c.width = 1080; c.height = 1080;
+      var ctx = c.getContext('2d');
+      var t = (FIN.data && FIN.data.totals) || {};
+      var list = (FIN.data && FIN.data.projects) || [];
+
+      ctx.fillStyle = '#f5f7fa'; ctx.fillRect(0, 0, 1080, 1080);
+      ctx.fillStyle = '#1f3a5f'; ctx.fillRect(0, 0, 1080, 190);
+      ctx.direction = 'rtl'; ctx.textAlign = 'right';
+      ctx.fillStyle = '#ffffff'; ar(ctx, 40, 'bold');
+      ctx.fillText(officeName(), 1010, 78);
+      ctx.fillStyle = '#c8a24a'; ar(ctx, 26);
+      ctx.fillText('ملخص الفلوس', 1010, 122);
+      ctx.fillStyle = '#c9d6e6'; ar(ctx, 22);
+      ctx.fillText(new Date().toLocaleDateString('ar-EG'), 1010, 158);
+
+      var contracted = Number(t.contracted) || 0, collected = Number(t.collected) || 0;
+      var cost = Number(t.actual_cost) || 0, profit = Number(t.profit) || 0, overdue = Number(t.overdue_total) || 0;
+      var left = Math.max(contracted - collected, 0);
+
+      function box(x, y, w, h, title, value, plain, color) {
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y, w, h);
+        ctx.strokeStyle = '#dde3ea'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
+        ctx.fillStyle = color; ctx.fillRect(x + w - 8, y, 8, h);
+        ctx.direction = 'rtl'; ctx.textAlign = 'right';
+        ctx.fillStyle = '#5c6a7a'; ar(ctx, 24);
+        ctx.fillText(title, x + w - 30, y + 46);
+        ctx.fillStyle = color; ar(ctx, 44, 'bold');
+        ctx.fillText(value, x + w - 30, y + 104);
+        ctx.fillStyle = '#5c6a7a'; ar(ctx, 20);
+        ctx.fillText(plain, x + w - 30, y + 142);
+      }
+
+      box(60, 230, 480, 170, 'لسه هتاخد', m(left), 'الباقي من قيمة التعاقد', '#1f3a5f');
+      box(540, 230, 480, 170, 'اللي اتحصّل', m(collected), 'دخل حسابك فعلًا', C.in);
+      box(60, 420, 480, 170, 'اللي صرفته', m(cost), 'خرج منك على الشغل', C.out);
+      box(540, 420, 480, 170, 'ربحك لحد دلوقتي', m(profit), 'المحصّل ناقص التكلفة', C.profit);
+
+      ctx.direction = 'rtl'; ctx.textAlign = 'right';
+      ctx.fillStyle = '#1f3a5f'; ar(ctx, 28, 'bold');
+      ctx.fillText('متأخر عليك: ' + m(overdue) + '   ·   قيمة التعاقدات: ' + m(contracted), 1020, 650);
+
+      ctx.strokeStyle = '#dde3ea'; ctx.beginPath(); ctx.moveTo(60, 680); ctx.lineTo(1020, 680); ctx.stroke();
+
+      ctx.fillStyle = '#1f3a5f'; ar(ctx, 26, 'bold');
+      ctx.fillText('المشاريع', 1020, 725);
+      var y = 775;
+      list.slice(0, 4).forEach(function (p) {
+        var pc = Number(p.collected) || 0, pk = Number(p.actual_cost) || 0;
+        ctx.fillStyle = '#111a24'; ar(ctx, 24, 'bold'); ctx.textAlign = 'right';
+        ctx.fillText(String(p.name || 'مشروع').slice(0, 34), 1020, y);
+        ctx.fillStyle = '#5c6a7a'; ar(ctx, 20);
+        ctx.fillText('اتحصّل ' + m(pc) + ' · اتصرف ' + m(pk) + ' · ربح ' + m(pc - pk), 1020, y + 30);
+        y += 68;
+      });
+
+      ctx.fillStyle = '#9aa7b5'; ar(ctx, 20); ctx.textAlign = 'center';
+      ctx.fillText('برنامج بُنيان — كل تفصيلة محسوبة', 540, 1040);
+      return c;
+    }
+
+    function summaryPng() {
+      var c = drawSummaryPng();
+      c.toBlob(function (blob) {
+        if (!blob) { say('مقدرناش نجهّز الصورة.', true); return; }
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url; a.download = 'ملخص-الفلوس-' + stamp() + '.png';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+        say('نزّلنا صورة الملخص.');
+      }, 'image/png');
     }
 
     function start() { if (!mount()) setTimeout(start, 400); }

@@ -657,6 +657,8 @@
       try {
         if (window.BUNYAN_PDF && window.BUNYAN_PDF.finance) {
           pages = window.BUNYAN_PDF.finance.report({ lang: docLang(), data: FIN.lastF || {}, brand: docBrand(),
+                                                      no: 'PR-' + stamp() + '-' + String(((FIN.lastF && FIN.lastF.project && FIN.lastF.project.id) || '0000').replace(/-/g, '').slice(0, 4)).toUpperCase(),
+                                                      date: dmy(),
                                                       pays: (FIN.lastPays || []).length, recs: (FIN.lastRecs || []).length, exps: (FIN.lastExps || []).length });
         }
       } catch (e) { /* fallback */ }

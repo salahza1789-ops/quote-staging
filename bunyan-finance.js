@@ -86,7 +86,7 @@
         b.type = 'button';
         b.className = 'navbtn';
         b.id = 'navFinance';
-        b.innerHTML = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h18v12H3z"/><path d="M3 11h18"/><circle cx="8" cy="15" r="1.4"/></svg><span>الفلوس</span>';
+        b.innerHTML = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h18v12H3z"/><path d="M3 11h18"/><circle cx="8" cy="15" r="1.4"/></svg><span>الإدارة المالية</span>';
         nav.parentNode.insertBefore(b, nav.nextSibling);
         b.addEventListener('click', function (ev) { ev.preventDefault(); showFinance(); });
       }
@@ -97,7 +97,7 @@
       sec.hidden = true;
       sec.innerHTML =
         '<section class="panel">' +
-        '  <h2>فلوس المشاريع</h2>' +
+        '  <h2>الإدارة المالية</h2>' +
         '  <p class="hint">بالحساب البسيط: اللي دخل حسابك، اللي صرفته، واللي لسه هيجيلك. قيمة التعاقد لوحدها مش ربح.</p>' +
         '  <div id="finTotals"></div>' +
         '  <div class="actions"><button type="button" id="finRefresh">تحديث الأرقام</button><button type="button" id="finExportCsv">تصدير Excel (CSV)</button></div>' +
@@ -125,7 +125,7 @@
       var navs = document.querySelectorAll('.navbtn[data-goto]');
       for (var j = 0; j < navs.length; j++) navs[j].removeAttribute('aria-current');
       var mine = el('navFinance'); if (mine) mine.setAttribute('aria-current', 'page');
-      var t = el('tbTitle'); if (t) t.textContent = 'الفلوس';
+      var t = el('tbTitle'); if (t) t.textContent = 'الإدارة المالية';
       window.scrollTo(0, 0);
       loadOverview();
     }
@@ -242,7 +242,7 @@
       var hasExpected = !(f.expected_cost === null || f.expected_cost === undefined);
 
       var html = '<h2>' + e0(p.name || 'مشروع') + '</h2>' +
-        '<div class="actions"><button type="button" id="finExportProject">تصدير حركة المشروع (CSV)</button></div>' +
+        '<div class="actions"><button type="button" id="finExportProject">تصدير حركة المشروع (CSV)</button><button type="button" id="finProfitPdf">تقرير ربحية PDF</button></div>' +
         '<p class="hint">كل رقم هنا جاي من السندات اللي اتسجلت فعلًا، مش من قيمة التعاقد.</p>' +
 
         '<div class="stats" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr))">' +
@@ -309,7 +309,7 @@
           return '<div class="quote-row">' +
             '<div><b>' + e0(CAT[x.category] || x.category) + '</b><div class="meta">سند ' + e0(x.voucher_no) + ' · ' + e0(x.spent_at) + (x.beneficiary ? ' · ' + e0(x.beneficiary) : '') + '</div></div>' +
             '<div class="meta" style="color:' + C.out + '">↑ ' + e0(m(x.amount)) + '</div>' +
-            '<button type="button" data-exdel="' + e0(x.id) + '">امسح</button>' +
+            '<button type="button" data-expdf="' + e0(x.id) + '">PDF</button><button type="button" data-exdel="' + e0(x.id) + '">امسح</button>' +
             '</div>';
         }).join('') : '<p class="hint">لسه مفيش مصروفات مسجلة. سجّل أول مصروف عشان الربح يبقى حقيقي مش تقديري.</p>') + '</div>' +
         '<div class="actions"><button type="button" id="finAddExp">أضف مصروف</button></div>' +
@@ -324,7 +324,8 @@
       /* سندات القبض */
       html += '<h3 style="margin:20px 0 8px">سندات القبض</h3>' +
         '<div class="quote-list">' + (recs.length ? recs.map(function (x) {
-          return '<div class="quote-row"><div><b>سند قبض رقم ' + e0(x.receipt_no) + '</b><div class="meta">' + e0(x.received_at) + (x.payment_label ? ' · ' + e0(x.payment_label) : '') + (x.method ? ' · ' + e0(METHOD[x.method] || x.method) : '') + '</div></div><div class="meta" style="color:' + C.in + '">↓ ' + e0(m(x.amount)) + '</div></div>';
+          return '<div class="quote-row"><div><b>سند قبض رقم ' + e0(x.receipt_no) + '</b><div class="meta">' + e0(x.received_at) + (x.payment_label ? ' · ' + e0(x.payment_label) : '') + (x.method ? ' · ' + e0(METHOD[x.method] || x.method) : '') + '</div></div><div class="meta" style="color:' + C.in + '">↓ ' + e0(m(x.amount)) + '</div>' +
+            '<button type="button" data-recpdf="' + e0(x.id) + '">PDF</button></div>';
         }).join('') : '<p class="hint">مفيش سندات قبض لسه.</p>') + '</div>';
 
       box.innerHTML = html;
@@ -342,6 +343,7 @@
       el('frCancel').addEventListener('click', function () { FIN.receiptFor = ''; el('finReceiptForm').hidden = true; });
       el('frSave').addEventListener('click', saveReceipt);
       el('finExportProject').addEventListener('click', function () { exportProjectCsv(FIN.lastF, FIN.lastPays, FIN.lastRecs, FIN.lastExps); });
+      el('finProfitPdf').addEventListener('click', profitPdf);
     }
 
     function exportProjectCsv(f, pays, recs, exps) {
@@ -423,6 +425,22 @@
         return;
       }
 
+      var rp = t.closest('[data-recpdf]');
+      if (rp) {
+        var id2 = rp.getAttribute('data-recpdf');
+        var rec = (FIN.lastRecs || []).filter(function (x) { return x.id === id2; })[0];
+        if (rec) receiptPdf(rec);
+        return;
+      }
+
+      var ep = t.closest('[data-expdf]');
+      if (ep) {
+        var id3 = ep.getAttribute('data-expdf');
+        var ex = (FIN.lastExps || []).filter(function (x) { return x.id === id3; })[0];
+        if (ex) expensePdf(ex);
+        return;
+      }
+
       var rc = t.closest('[data-receipt]');
       if (rc) {
         FIN.receiptFor = rc.getAttribute('data-receipt');
@@ -432,6 +450,155 @@
         el('frAmount').focus();
         say('الباقي على الدفعة ' + m(rem) + '.');
       }
+    }
+
+    /* ---------- ملفات PDF: سند قبض، سند صرف، تقرير ربحية ---------- */
+    function pdfCanvas() {
+      var c = document.createElement('canvas');
+      c.width = 1240; c.height = 1754;   /* A4 */
+      return c;
+    }
+    function ar(ctx, size, weight) { ctx.font = (weight || '') + ' ' + size + 'px Tahoma, "Segoe UI", Arial, sans-serif'; }
+    function officeName() { try { return (brand && brand.name) || (typeof model !== 'undefined' && model.office) || 'المكتب'; } catch (e) { return 'المكتب'; } }
+    function officePhone() { try { return (brand && brand.phone) || ''; } catch (e) { return ''; } }
+
+    function frame(ctx) {
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 1240, 1754);
+      ctx.strokeStyle = '#1f3a5f'; ctx.lineWidth = 3;
+      ctx.strokeRect(40, 40, 1160, 1674);
+      ctx.strokeStyle = '#c8a24a'; ctx.lineWidth = 1.5;
+      ctx.strokeRect(56, 56, 1128, 1642);
+    }
+    function row(ctx, y, label, value) {
+      ctx.direction = 'rtl'; ctx.textAlign = 'right'; ctx.fillStyle = '#5c6a7a'; ar(ctx, 26);
+      ctx.fillText(label, 1140, y);
+      ctx.fillStyle = '#111a24'; ar(ctx, 30, 'bold');
+      ctx.fillText(String(value == null ? '—' : value), 900, y);
+      ctx.strokeStyle = '#dde3ea'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(120, y + 18); ctx.lineTo(880, y + 18); ctx.stroke();
+    }
+
+    function drawVoucher(kind, data) {
+      var c = pdfCanvas(), ctx = c.getContext('2d');
+      frame(ctx);
+      var title = kind === 'receipt' ? 'سند قبض' : 'سند صرف';
+      var color = kind === 'receipt' ? '#1a7f4b' : '#b42318';
+
+      ctx.direction = 'rtl'; ctx.textAlign = 'right';
+      ctx.fillStyle = '#1f3a5f'; ar(ctx, 40, 'bold');
+      ctx.fillText(officeName(), 1140, 150);
+      ctx.fillStyle = '#5c6a7a'; ar(ctx, 22);
+      if (officePhone()) ctx.fillText(officePhone(), 1140, 186);
+
+      ctx.textAlign = 'center'; ctx.fillStyle = color; ar(ctx, 56, 'bold');
+      ctx.fillText(title, 620, 280);
+      ctx.strokeStyle = color; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(430, 305); ctx.lineTo(810, 305); ctx.stroke();
+
+      ctx.textAlign = 'left'; ctx.fillStyle = '#111a24'; ar(ctx, 24);
+      ctx.fillText('رقم السند: ' + String(data.no || '—'), 100, 150);
+      ctx.fillText('التاريخ: ' + String(data.date || '—'), 100, 186);
+
+      var y = 420;
+      row(ctx, y, kind === 'receipt' ? 'استلمنا من' : 'صرفنا إلى', data.person); y += 90;
+      row(ctx, y, 'المشروع', data.project); y += 90;
+      if (data.ref) { row(ctx, y, kind === 'receipt' ? 'عن الدفعة' : 'نوع المصروف', data.ref); y += 90; }
+      row(ctx, y, 'طريقة الدفع', data.method || '—'); y += 90;
+      if (data.note) { row(ctx, y, 'ملاحظات', data.note); y += 90; }
+
+      /* صندوق المبلغ */
+      ctx.fillStyle = kind === 'receipt' ? '#eef7f1' : '#fdf1f0';
+      ctx.fillRect(120, y + 20, 1000, 170);
+      ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.strokeRect(120, y + 20, 1000, 170);
+      ctx.direction = 'rtl'; ctx.textAlign = 'right'; ctx.fillStyle = '#5c6a7a'; ar(ctx, 26);
+      ctx.fillText('المبلغ', 1100, y + 65);
+      ctx.fillStyle = color; ar(ctx, 52, 'bold');
+      ctx.fillText(m(data.amount), 1100, y + 140);
+      y += 300;
+
+      /* التوقيعات */
+      ctx.strokeStyle = '#9aa7b5'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(140, y + 160); ctx.lineTo(520, y + 160); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(720, y + 160); ctx.lineTo(1100, y + 160); ctx.stroke();
+      ctx.direction = 'rtl'; ctx.textAlign = 'center'; ctx.fillStyle = '#5c6a7a'; ar(ctx, 24);
+      ctx.fillText(kind === 'receipt' ? 'توقيع المستلم' : 'توقيع المستفيد', 330, y + 200);
+      ctx.fillText('توقيع أمين الخزنة', 910, y + 200);
+
+      ctx.textAlign = 'center'; ctx.fillStyle = '#9aa7b5'; ar(ctx, 20);
+      ctx.fillText('صدر من برنامج بُنيان', 620, 1660);
+      return c;
+    }
+
+    function drawProfitReport(f, pays, recs, exps) {
+      var c = pdfCanvas(), ctx = c.getContext('2d');
+      frame(ctx);
+      var p = (f && f.project) || {};
+      ctx.direction = 'rtl'; ctx.textAlign = 'right';
+      ctx.fillStyle = '#1f3a5f'; ar(ctx, 40, 'bold');
+      ctx.fillText(officeName(), 1140, 150);
+      ctx.textAlign = 'center'; ctx.fillStyle = '#1f3a5f'; ar(ctx, 46, 'bold');
+      ctx.fillText('تقرير ربحية مشروع', 620, 240);
+      ctx.fillStyle = '#5c6a7a'; ar(ctx, 26);
+      ctx.fillText(String(p.name || ''), 620, 285);
+
+      var y = 380;
+      row(ctx, y, 'قيمة التعاقد', m(f.contracted)); y += 80;
+      row(ctx, y, 'المحصّل', m(f.collected)); y += 80;
+      row(ctx, y, 'الباقي على العميل', m(f.remaining)); y += 80;
+      row(ctx, y, 'التكلفة الفعلية', m(f.actual_cost)); y += 80;
+      row(ctx, y, 'التكلفة التقديرية', (f.expected_cost === null || f.expected_cost === undefined) ? '—' : m(f.expected_cost)); y += 80;
+      row(ctx, y, 'الربح (المحصّل − التكلفة)', m(f.profit)); y += 80;
+      row(ctx, y, 'هامش الربح', pct(f.margin_pct)); y += 80;
+      row(ctx, y, 'المتأخرات', m(f.overdue_total)); y += 110;
+
+      ctx.direction = 'rtl'; ctx.textAlign = 'right'; ctx.fillStyle = '#1f3a5f'; ar(ctx, 30, 'bold');
+      ctx.fillText('الحركة', 1140, y); y += 50;
+      ctx.fillStyle = '#5c6a7a'; ar(ctx, 24);
+      ctx.fillText('دفعات مستحقة: ' + (pays || []).length + ' · سندات قبض: ' + (recs || []).length + ' · مصروفات: ' + (exps || []).length, 1140, y); y += 50;
+
+      ctx.fillStyle = '#9aa7b5'; ar(ctx, 20);
+      ctx.textAlign = 'center';
+      ctx.fillText('الأرقام محسوبة من السندات المسجلة. قيمة التعاقد مش ربح.', 620, 1660);
+      return c;
+    }
+
+    function savePdf(blob, name) {
+      if (!blob) { say('مقدرناش نجهّز ملف PDF.', true); return; }
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+      say('نزّلنا ' + name);
+    }
+
+    async function receiptPdf(rec) {
+      var f = FIN.lastF || {}; var p = f.project || {};
+      var canvas = drawVoucher('receipt', {
+        no: rec.receipt_no, date: rec.received_at, person: p.client_name || 'العميل',
+        project: p.name || '', ref: rec.payment_label || '', method: METHOD[rec.method] || rec.method || '',
+        note: rec.note || '', amount: rec.amount
+      });
+      var blob = await makePdf([canvas]);
+      savePdf(blob, 'سند-قبض-' + (rec.receipt_no || '') + '.pdf');
+    }
+
+    async function expensePdf(x) {
+      var f = FIN.lastF || {}; var p = f.project || {};
+      var canvas = drawVoucher('expense', {
+        no: x.voucher_no, date: x.spent_at, person: x.beneficiary || '—',
+        project: p.name || '', ref: CAT[x.category] || x.category || '', method: 'كاش',
+        note: x.note || '', amount: x.amount
+      });
+      var blob = await makePdf([canvas]);
+      savePdf(blob, 'سند-صرف-' + (x.voucher_no || '') + '.pdf');
+    }
+
+    async function profitPdf() {
+      var canvas = drawProfitReport(FIN.lastF || {}, FIN.lastPays, FIN.lastRecs, FIN.lastExps);
+      var blob = await makePdf([canvas]);
+      var nm = ((FIN.lastF && FIN.lastF.project && FIN.lastF.project.name) || 'مشروع');
+      savePdf(blob, 'تقرير-ربحية-' + String(nm).replace(/[\\/:*?"<>|]/g, '') + '.pdf');
     }
 
     function start() { if (!mount()) setTimeout(start, 400); }

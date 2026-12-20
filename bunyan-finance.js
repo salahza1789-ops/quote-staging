@@ -155,7 +155,12 @@
       var left = Math.max(contracted - collected, 0);
 
       var netCash = collected - cost;
-      var expProfit = (t.expected_profit === null || t.expected_profit === undefined) ? null : Number(t.expected_profit);
+      var projs = (d.projects || []);
+      var withEc = projs.filter(function (p) { return p.expected_cost !== null && p.expected_cost !== undefined; });
+      var expProfit = withEc.length ? withEc.reduce(function (a, p) {
+        return a + (Number(p.contracted) || 0) - Number(p.expected_cost);
+      }, 0) : null;
+      var ecPartial = withEc.length > 0 && withEc.length < projs.length;
 
       el('finTotals').innerHTML =
         '<div class="stats" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr))">' +
@@ -172,7 +177,8 @@
         smallCard({ title: expProfit === null ? 'الربح المتوقع: غير محسوب' : (expProfit < 0 ? 'متوقع خسارة' : 'الربح المتوقع'),
                     value: expProfit === null ? '—' : m(Math.abs(expProfit)),
                     tone: expProfit === null ? 'plain' : (expProfit < 0 ? 'out' : 'in'),
-                    plain: expProfit === null ? 'اربط المشروع بعرض أو سجّل التكلفة التقديرية.' : 'قيمة التعاقد ناقص التكلفة التقديرية.' }) +
+                    plain: expProfit === null ? 'اربط المشروع بعرض أو سجّل التكلفة التقديرية.'
+                          : (ecPartial ? 'قيمة التعاقد ناقص التكلفة التقديرية — محسوب على ' + withEc.length + ' من ' + projs.length + ' مشروع.' : 'قيمة التعاقد ناقص التكلفة التقديرية.') }) +
         smallCard({ title: 'متأخر عليك', value: m(overdue), tone: overdue > 0 ? 'out' : 'plain',
                     plain: overdue > 0 ? 'دفعات فات ميعادها ومحتاجة متابعة.' : 'مفيش دفعات فات ميعادها.' }) +
         smallCard({ title: 'قيمة التعاقدات', value: m(contracted), tone: 'plain',
@@ -702,8 +708,8 @@
 
       ctx.direction = 'rtl'; ctx.textAlign = 'right';
       ctx.fillStyle = '#1f3a5f'; ar(ctx, 28, 'bold');
-      var ecT = (t.expected_cost === null || t.expected_cost === undefined || Number(t.expected_cost) === 0) ? null : Number(t.expected_cost);
-      var epT = ecT === null ? null : contracted - ecT;
+      var pj = ((FIN.data && FIN.data.projects) || []).filter(function (p) { return p.expected_cost !== null && p.expected_cost !== undefined; });
+      var epT = pj.length ? pj.reduce(function (a, p) { return a + (Number(p.contracted) || 0) - Number(p.expected_cost); }, 0) : null;
       ctx.fillText('الربح المتوقع: ' + (epT === null ? 'غير محسوب' : (epT < 0 ? 'متوقع خسارة ' + m(Math.abs(epT)) : m(epT))) +
                    '   ·   متأخر عليك: ' + m(overdue) + '   ·   قيمة التعاقدات: ' + m(contracted), 1020, 650);
 

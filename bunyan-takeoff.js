@@ -103,12 +103,17 @@
 
     /* ---------- القائمة ---------- */
     async function loadSheets(retry) {
+      var n = retry || 0;
       if (!code()) {
-        if ((retry || 0) < 60) setTimeout(function () { loadSheets((retry || 0) + 1); }, 250);
+        if (n < 60) setTimeout(function () { loadSheets(n + 1); }, 250);
         return;
       }
       var d = await rpc('office_takeoff_sheets_list', { p_code: code() });
-      if (!d || !d.ok) { say('مقدرناش نجيب الحصر من السيرفر.', true); return; }
+      if (!d || !d.ok) {
+        /* التطبيق لسه بيجهّز كود المكتب — نستنى ونحاول تاني بدل ما نعلن فشل */
+        if (n < 40) { setTimeout(function () { loadSheets(n + 1); }, 400); return; }
+        say('مقدرناش نجيب الحصر من السيرفر.', true); return;
+      }
       TK.sheets = d.sheets || [];
       renderSheets();
     }
@@ -334,6 +339,7 @@
     }
 
     mount();
+    TK.refresh = loadSheets;
     loadSheets();
     /* أول ما المستخدم يفتح شاشة الحصر، نحدّث القائمة من السيرفر */
     (function watchNav() {

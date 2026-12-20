@@ -752,7 +752,7 @@
            if (ep < 0) return (lang === 'en' ? 'Expected loss ' : 'متوقع خسارة ') + money2(Math.abs(ep));
            return money2(ep);
          })()],
-        [lang === 'en' ? 'Cash margin %' : 'هامش النقد %', f.margin_pct == null ? '—' : (String(f.margin_pct) + '%')],
+        [lang === 'en' ? 'Cash margin' : 'هامش النقد', f.margin_pct == null ? '—' : (String(f.margin_pct) + '%')],
         [lang === 'en' ? 'Overdue' : 'المتأخرات', money2(f.overdue_total)]
       ];
       var y = 312;

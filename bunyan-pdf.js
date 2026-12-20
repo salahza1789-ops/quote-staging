@@ -620,6 +620,166 @@
       return pages;
     }
 
+    /* ---------- ٩) مستندات مالية: سند قبض / سند صرف / تقرير ربحية — بنفس هوية العروض ---------- */
+    function finNewPage(brandIn) {
+      var canvas = document.createElement('canvas');
+      canvas.width = PAPER_W * PAPER_S;
+      canvas.height = PAPER_H * PAPER_S;
+      var ctx = canvas.getContext('2d', { alpha: false });
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      var P = painter(canvas);
+      P.ctx.setTransform(PAPER_S, 0, 0, PAPER_S, 0, 0);
+      return { canvas: canvas, P: P };
+    }
+
+    function finBrand(brandIn) {
+      var b = brandIn || {};
+      try { if (!b.name && typeof brand !== 'undefined') b = Object.assign({}, brand, { name: b.name || brand.name || (typeof model !== 'undefined' ? model.office : '') }); } catch (e) { }
+      return b;
+    }
+
+    function finHeader(P, b, lang) {
+      var deep = b.color || '#1f3a5f';
+      var office = String(b.name || (typeof model !== 'undefined' && model.office) || (lang === 'en' ? 'Office' : 'المكتب')).trim();
+      var contact = [b.phone, b.email, b.address].filter(Boolean).join('   ·   ');
+      P.rect(0, 0, PAPER_W, 12, deep, 0);
+      var hasLogo = !!b.logo;
+      if (hasLogo) { try { if (typeof drawLogo === 'function') drawLogo(P.ctx, b.logo, PAD, 34, 64, 64); } catch (e) { } }
+      var tx = hasLogo ? PAPER_W - PAD - 84 : PAPER_W - PAD;
+      P.text(office, tx, 64, { size: 20, bold: true, color: deep, align: 'right' });
+      if (contact) P.text(contact, tx, 90, { size: 10, color: '#5c6a7a', align: 'right' });
+      P.line(PAD, 118, CW, 1, '#dde3ea');
+      return { deep: deep, office: office, contact: contact };
+    }
+
+    function finFooter(P, b, lang, office) {
+      var contact = [b.phone, b.email, b.address].filter(Boolean).join('   ·   ');
+      P.line(PAD, PAPER_H - 92, CW, 1, '#dde3ea');
+      P.text(lang === 'en' ? 'Issued by Bunyan' : 'صدر من برنامج بُنيان', PAPER_W / 2, PAPER_H - 66, { size: 10, color: '#8a97a6', align: 'center' });
+      if (contact) P.text(contact, PAPER_W / 2, PAPER_H - 48, { size: 10, color: '#5c6a7a', align: 'center', dir: 'ltr' });
+    }
+
+    function finRow(P, lang, y, label, value, deep) {
+      var right = lang === 'en' ? PAD : PAPER_W - PAD;
+      var align = lang === 'en' ? 'left' : 'right';
+      var dir = lang === 'en' ? 'ltr' : 'rtl';
+      P.text(label, right, y, { size: 11, color: '#8a97a6', align: align, dir: dir });
+      P.text(String(value == null || value === '' ? '—' : value), right, y + 26, { size: 14, bold: true, color: '#111a24', align: align, dir: dir });
+      P.line(PAD, y + 38, CW, 0.8, '#e6ebf1');
+      return y + 62;
+    }
+
+    function finVoucher(opts) {
+      var lang = opts.lang === 'en' ? 'en' : 'ar';
+      var b = finBrand(opts.brand);
+      var page = finNewPage(b);
+      var P = page.P;
+      var h = finHeader(P, b, lang);
+      var d = opts.data || {};
+      var isReceipt = opts.kind === 'receipt';
+      var title = lang === 'en' ? (isReceipt ? 'RECEIPT VOUCHER' : 'PAYMENT VOUCHER') : (isReceipt ? 'سند قبض' : 'سند صرف');
+      var sub = lang === 'en' ? (isReceipt ? 'سند قبض' : 'سند صرف') : (isReceipt ? 'RECEIPT VOUCHER' : 'PAYMENT VOUCHER');
+      var color = isReceipt ? '#1a7f4b' : '#b42318';
+
+      P.text(title, PAPER_W / 2, 186, { size: 34, bold: true, color: h.deep, align: 'center', dir: lang === 'en' ? 'ltr' : 'rtl' });
+      P.text(sub, PAPER_W / 2, 214, { size: 11, color: '#8a97a6', align: 'center', dir: lang === 'en' ? 'rtl' : 'ltr' });
+      P.line(PAPER_W / 2 - 60, 230, 120, 2, color);
+
+      /* رقم المستند والتاريخ */
+      P.text((lang === 'en' ? 'No. ' : 'رقم السند: ') + String(d.no || '—'), lang === 'en' ? PAD : PAPER_W - PAD, 268, { size: 12, color: '#111a24', align: lang === 'en' ? 'left' : 'right' });
+      P.text((lang === 'en' ? 'Date: ' : 'التاريخ: ') + String(d.date || '—'), lang === 'en' ? PAPER_W - PAD : PAD, 268, { size: 12, color: '#111a24', align: lang === 'en' ? 'right' : 'left', dir: 'ltr' });
+
+      var y = 322;
+      y = finRow(P, lang, y, isReceipt ? (lang === 'en' ? 'Received from' : 'استلمنا من') : (lang === 'en' ? 'Paid to' : 'صرفنا إلى'), d.person, h.deep);
+      y = finRow(P, lang, y, lang === 'en' ? 'Project' : 'المشروع', d.project, h.deep);
+      if (d.ref) y = finRow(P, lang, y, isReceipt ? (lang === 'en' ? 'Against installment' : 'عن الدفعة') : (lang === 'en' ? 'Expense type' : 'نوع المصروف'), d.ref, h.deep);
+      y = finRow(P, lang, y, lang === 'en' ? 'Payment method' : 'طريقة الدفع', d.method || (lang === 'en' ? 'Cash' : 'كاش'), h.deep);
+      if (d.note) y = finRow(P, lang, y, lang === 'en' ? 'Notes' : 'ملاحظات', d.note, h.deep);
+
+      /* المبلغ */
+      var boxY = y + 16;
+      P.rect(PAD, boxY, CW, 118, isReceipt ? '#eef7f1' : '#fdf1f0', 10);
+      P.stroke(PAD, boxY, CW, 118, color, 1.2);
+      P.text(lang === 'en' ? 'AMOUNT' : 'المبلغ', lang === 'en' ? PAD + 20 : PAPER_W - PAD - 20, boxY + 38, { size: 11, color: '#5c6a7a', align: lang === 'en' ? 'left' : 'right', dir: lang === 'en' ? 'ltr' : 'rtl' });
+      P.text(String(d.amountText || ''), lang === 'en' ? PAD + 20 : PAPER_W - PAD - 20, boxY + 86, { size: 26, bold: true, color: color, align: lang === 'en' ? 'left' : 'right', dir: lang === 'en' ? 'ltr' : 'rtl' });
+
+      /* الختم والتوقيع */
+      var signY = PAPER_H - 250;
+      P.stroke(PAD, signY, (CW - 16) / 2, 104, '#dde3ea', 1);
+      P.stroke(PAD + (CW - 16) / 2 + 16, signY, (CW - 16) / 2, 104, '#dde3ea', 1);
+      P.text(lang === 'en' ? 'OFFICE STAMP' : 'ختم المكتب', lang === 'en' ? PAD + 14 : PAD + (CW - 16) / 2 - 14, signY + 26, { size: 10, color: '#8a97a6', align: lang === 'en' ? 'left' : 'right', dir: lang === 'en' ? 'ltr' : 'rtl' });
+      try { stampCircle(P, lang === 'en' ? PAD + (CW - 16) / 4 : PAD + (CW - 16) / 4, signY + 62, h.office, h.deep); } catch (e) { }
+      var x2 = PAD + (CW - 16) / 2 + 16;
+      P.text(lang === 'en' ? 'SIGNATURE' : 'التوقيع', lang === 'en' ? x2 + 14 : x2 + (CW - 16) / 2 - 14, signY + 26, { size: 10, color: '#8a97a6', align: lang === 'en' ? 'left' : 'right', dir: lang === 'en' ? 'ltr' : 'rtl' });
+      var signer = String(b.signature || '').trim();
+      if (signer) P.text(signer, lang === 'en' ? x2 + 14 : x2 + (CW - 16) / 2 - 14, signY + 66, { size: 13, bold: true, color: '#111a24', align: lang === 'en' ? 'left' : 'right', dir: lang === 'en' ? 'ltr' : 'rtl' });
+      P.text(lang === 'en' ? 'Name: ____________' : 'الاسم: ____________', lang === 'en' ? x2 + 14 : x2 + (CW - 16) / 2 - 14, signY + 92, { size: 10, color: '#8a97a6', align: lang === 'en' ? 'left' : 'right', dir: lang === 'en' ? 'ltr' : 'rtl' });
+
+      finFooter(P, b, lang, h.office);
+      P.done();
+      return page.canvas;
+    }
+
+    function finReport(opts) {
+      var lang = opts.lang === 'en' ? 'en' : 'ar';
+      var b = finBrand(opts.brand);
+      var page = finNewPage(b);
+      var P = page.P;
+      var h = finHeader(P, b, lang);
+      var f = opts.data || {};
+      var p = f.project || {};
+      var money2 = lang === 'en' ? enMoney : function (v) { return (typeof money === 'function' ? money(Number(v) || 0) : String(v)); };
+
+      P.text(lang === 'en' ? 'PROJECT PROFIT REPORT' : 'تقرير ربحية مشروع', PAPER_W / 2, 186, { size: 28, bold: true, color: h.deep, align: 'center', dir: lang === 'en' ? 'ltr' : 'rtl' });
+      P.text(String(p.name || ''), PAPER_W / 2, 214, { size: 13, color: '#5c6a7a', align: 'center', dir: lang === 'en' ? 'ltr' : 'rtl' });
+      P.line(PAPER_W / 2 - 60, 230, 120, 2, h.deep);
+
+      var rows = [
+        [lang === 'en' ? 'Contract value' : 'قيمة التعاقد', money2(f.contracted)],
+        [lang === 'en' ? 'Collected' : 'المحصّل', money2(f.collected)],
+        [lang === 'en' ? 'Remaining on client' : 'الباقي على العميل', money2(f.remaining)],
+        [lang === 'en' ? 'Actual cost' : 'التكلفة الفعلية', money2(f.actual_cost)],
+        [lang === 'en' ? 'Estimated cost' : 'التكلفة التقديرية', (f.expected_cost === null || f.expected_cost === undefined) ? '—' : money2(f.expected_cost)],
+        [lang === 'en' ? 'Profit (collected − cost)' : 'الربح (المحصّل − التكلفة)', money2(f.profit)],
+        [lang === 'en' ? 'Margin %' : 'هامش الربح %', f.margin_pct == null ? '—' : String(f.margin_pct)],
+        [lang === 'en' ? 'Overdue' : 'المتأخرات', money2(f.overdue_total)]
+      ];
+      var y = 300;
+      rows.forEach(function (r) {
+        var right = lang === 'en' ? PAD : PAPER_W - PAD;
+        var align = lang === 'en' ? 'left' : 'right';
+        P.text(r[0], right, y, { size: 12, color: '#5c6a7a', align: align, dir: lang === 'en' ? 'ltr' : 'rtl' });
+        P.text(String(r[1]), lang === 'en' ? PAPER_W - PAD : PAD, y, { size: 14, bold: true, color: '#111a24', align: lang === 'en' ? 'right' : 'left' });
+        P.line(PAD, y + 14, CW, 0.8, '#e6ebf1');
+        y += 46;
+      });
+
+      y += 10;
+      P.text(lang === 'en' ? 'Movement' : 'الحركة', PAPER_W - PAD, y, { size: 13, bold: true, color: h.deep, align: 'right' });
+      y += 28;
+      P.text((lang === 'en' ? 'Installments: ' : 'دفعات مستحقة: ') + (opts.pays || 0) +
+             (lang === 'en' ? '  ·  Receipts: ' : '  ·  سندات قبض: ') + (opts.recs || 0) +
+             (lang === 'en' ? '  ·  Expenses: ' : '  ·  مصروفات: ') + (opts.exps || 0),
+             PAPER_W - PAD, y, { size: 12, color: '#5c6a7a', align: 'right' });
+
+      var signY = PAPER_H - 250;
+      P.stroke(PAD, signY, (CW - 16) / 2, 104, '#dde3ea', 1);
+      P.stroke(PAD + (CW - 16) / 2 + 16, signY, (CW - 16) / 2, 104, '#dde3ea', 1);
+      try { stampCircle(P, PAD + (CW - 16) / 4, signY + 60, h.office, h.deep); } catch (e) { }
+      P.text(lang === 'en' ? 'OFFICE STAMP' : 'ختم المكتب', PAPER_W - PAD, signY + 26, { size: 10, color: '#8a97a6', align: 'right' });
+      P.text(lang === 'en' ? 'SIGNATURE' : 'التوقيع', PAD + (CW - 16) / 2 - 14, signY + 26, { size: 10, color: '#8a97a6', align: 'right' });
+
+      finFooter(P, b, lang, h.office);
+      P.done();
+      return page.canvas;
+    }
+
+    window.BUNYAN_PDF.finance = {
+      voucher: function (opts) { try { return [finVoucher(opts || {})]; } catch (e) { return null; } },
+      report: function (opts) { try { return [finReport(opts || {})]; } catch (e) { return null; } }
+    };
+
     var _drawQuote = drawQuote;
     drawQuote = async function (d, photos, dateLabel, mode, brandIn) {
       if (String((d && d.lang) || '') === 'en') {

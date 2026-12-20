@@ -24,6 +24,7 @@
     function esc0(v) { try { return typeof esc === 'function' ? esc(v) : String(v == null ? '' : v); } catch (e) { return String(v == null ? '' : v); } }
     function n2(v) { var x = Number(v); if (!isFinite(x)) return 0; return Math.round(x * 1000) / 1000; }
     function fmt(v) { return String(n2(v)).replace(/\.0+$/, ''); }
+    function fv(v) { return (v === '' || v === null || v === undefined) ? '' : fmt(v); }
     function numOf(v) { var x = Number(String(v == null ? '' : v).replace(/[^\d.\-]/g, '')); return isFinite(x) ? x : 0; }
 
     /* نفس معادلة السيرفر بالحرف — للعرض الفوري وخطوات الحساب */
@@ -195,9 +196,9 @@
           '<label class="field">الوصف<input data-f="description" value="' + esc0(r.description) + '"></label>' +
           '<label class="field">الوحدة<select data-f="unit">' + UNITS.map(function (u) { return '<option value="' + u + '"' + (r.unit === u ? ' selected' : '') + '>' + u + '</option>'; }).join('') + '</select></label>' +
           '<label class="field">طريقة الحساب<select data-f="formula_kind">' + Object.keys(KINDS).map(function (k) { return '<option value="' + k + '"' + (r.formula_kind === k ? ' selected' : '') + '>' + KINDS[k] + '</option>'; }).join('') + '</select></label>' +
-          '<label class="field">الطول<input data-f="length" inputmode="decimal" value="' + fmt(r.length) + '"></label>' +
-          '<label class="field">العرض<input data-f="width" inputmode="decimal" value="' + fmt(r.width) + '"></label>' +
-          '<label class="field">الارتفاع<input data-f="height" inputmode="decimal" value="' + fmt(r.height) + '"></label>' +
+          '<label class="field">الطول<input data-f="length" inputmode="decimal" value="' + fv(r.length) + '"></label>' +
+          '<label class="field">العرض<input data-f="width" inputmode="decimal" value="' + fv(r.width) + '"></label>' +
+          '<label class="field">الارتفاع<input data-f="height" inputmode="decimal" value="' + fv(r.height) + '"></label>' +
           '<label class="field">العدد<input data-f="pieces" inputmode="numeric" value="' + fmt(r.pieces) + '"></label>' +
           '<label class="field">الفتحات (عرض×ارتفاع×عدد، بفاصلة)<input data-f="openings" value="' + esc0(openingText(r.openings)) + '" placeholder="1.2x1.5x2, 0.9x2.1x1"></label>' +
           '<label class="field">هالك %<input data-f="waste_pct" inputmode="decimal" value="' + fmt(r.waste_pct) + '"></label>' +

@@ -32,6 +32,28 @@
     function pct(v) { return (v === null || v === undefined) ? '—' : String(v) + '%'; }
     function today() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
     function numOf(v) { return Number(String(v == null ? '' : v).replace(/[^\d.]/g, '')) || 0; }
+    /* ---------- تصدير Excel (CSV) — نفس أسلوب مكتبة البنود ---------- */
+    function csvCell(v) {
+      var t = String(v == null ? '' : v);
+      if (/[",\r\n]/.test(t)) return '"' + t.replace(/"/g, '""') + '"';
+      return t;
+    }
+    function toCsv(rows) {
+      return rows.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n') + '\r\n';
+    }
+    function downloadCsv(name, rows) {
+      var blob = new Blob(['\uFEFF' + toCsv(rows)], { type: 'text/csv;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+    }
+    function stamp() {
+      var d = new Date();
+      return d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+    }
+
     function say(msg, bad) { try { if (typeof toast === 'function') toast(msg); } catch (e) { } var s = el('finStatus'); if (s) { s.textContent = msg; s.className = 'status' + (bad ? ' error' : ''); } }
 
     /* ---------- الهيكل: زرار في القائمة + شاشة ---------- */
@@ -60,7 +82,7 @@
         '  <h2>المالية</h2>' +
         '  <p class="hint">قيمة العقد مش ربح. الربح هنا = اللي اتحصّل فعلاً ناقص التكلفة الفعلية (المصروفات). الدفعات المتأخرة بتظهر لوحدها.</p>' +
         '  <div id="finTotals" class="stats"></div>' +
-        '  <div class="actions"><button type="button" id="finRefresh">تحديث</button></div>' +
+        '  <div class="actions"><button type="button" id="finRefresh">تحديث</button><button type="button" id="finExportCsv">تصدير Excel (CSV)</button></div>' +
         '  <p class="status" id="finStatus"></p>' +
         '  <div class="quote-list" id="finProjects"></div>' +
         '</section>' +
@@ -68,6 +90,7 @@
       projPane.parentNode.insertBefore(sec, projPane.nextSibling);
 
       el('finRefresh').addEventListener('click', function () { loadOverview(); if (FIN.projectId) openProject(FIN.projectId); });
+      el('finExportCsv').addEventListener('click', exportOverviewCsv);
       el('finProjects').addEventListener('click', function (ev) {
         var b = ev.target.closest ? ev.target.closest('[data-finopen]') : null;
         if (b) openProject(b.getAttribute('data-finopen'));
@@ -124,6 +147,24 @@
       }).join('');
     }
 
+    function exportOverviewCsv() {
+      var list = (FIN.data && FIN.data.projects) || [];
+      if (!list.length) { say('مفيش مشاريع تتصدّر.', true); return; }
+      var rows = [['المشروع', 'العميل', 'الحالة', 'قيمة التعاقد', 'المحصّل', 'التكلفة الفعلية', 'الربح (المحصّل − التكلفة)', 'المتأخرات']];
+      list.forEach(function (p) {
+        var contracted = Number(p.contracted) || 0, collected = Number(p.collected) || 0;
+        var cost = Number(p.actual_cost) || 0, overdue = Number(p.overdue_total) || 0;
+        rows.push([p.name || '', p.client_name || '', p.status || '',
+                   contracted, collected, cost, collected - cost, overdue]);
+      });
+      var t = (FIN.data && FIN.data.totals) || {};
+      rows.push([]);
+      rows.push(['الإجمالي', '', '', Number(t.contracted) || 0, Number(t.collected) || 0,
+                 Number(t.actual_cost) || 0, Number(t.profit) || 0, Number(t.overdue_total) || 0]);
+      downloadCsv('مالية-المشاريع-' + stamp() + '.csv', rows);
+      say('نزّلنا ملف مالية المشاريع (' + list.length + ' مشروع).');
+    }
+
     /* ---------- تفاصيل مشروع ---------- */
     async function openProject(pid) {
       FIN.projectId = pid;
@@ -144,6 +185,7 @@
       var box = el('finDetail');
       var p = f.project || {};
       var html = '<h2>' + e0(p.name || 'مشروع') + '</h2>' +
+        '<div class="actions"><button type="button" id="finExportProject">تصدير حركة المشروع (CSV)</button></div>' +
         '<p class="hint">كل رقم هنا محسوب على السيرفر من السندات الفعلية، مش من قيمة العقد.</p>' +
         '<div class="stats">' +
         card('قيمة التعاقد', m(f.contracted), 'اللي اتفق عليه') +
@@ -212,6 +254,33 @@
       el('feSave').addEventListener('click', saveExpense);
       el('frCancel').addEventListener('click', function () { FIN.receiptFor = ''; el('finReceiptForm').hidden = true; });
       el('frSave').addEventListener('click', saveReceipt);
+      el('finExportProject').addEventListener('click', function () { exportProjectCsv(f, pays, recs, exps); });
+    }
+
+    function exportProjectCsv(f, pays, recs, exps) {
+      var p = (f && f.project) || {};
+      var rows = [['تقرير مشروع', p.name || '']];
+      rows.push(['قيمة التعاقد', Number(f.contracted) || 0]);
+      rows.push(['المحصّل', Number(f.collected) || 0]);
+      rows.push(['الباقي على العميل', Number(f.remaining) || 0]);
+      rows.push(['التكلفة الفعلية', Number(f.actual_cost) || 0]);
+      rows.push(['الربح (المحصّل − التكلفة)', Number(f.profit) || 0]);
+      rows.push(['هامش الربح %', f.margin_pct == null ? '' : f.margin_pct]);
+      rows.push(['المتأخرات', Number(f.overdue_total) || 0]);
+      rows.push([]);
+      rows.push(['النوع', 'التاريخ', 'البيان', 'المبلغ', 'ملاحظة']);
+      (pays || []).forEach(function (x) {
+        rows.push(['دفعة مستحقة', x.due_date || '', x.label || '', Number(x.amount) || 0,
+                   'مدفوع ' + (Number(x.paid_amount) || 0) + (x.overdue ? ' — متأخرة' : '')]);
+      });
+      (recs || []).forEach(function (x) {
+        rows.push(['سند قبض ' + (x.receipt_no || ''), x.received_at || '', x.payment_label || '', Number(x.amount) || 0, x.note || '']);
+      });
+      (exps || []).forEach(function (x) {
+        rows.push(['مصروف ' + (x.voucher_no || ''), x.spent_at || '', CAT[x.category] || x.category || '', Number(x.amount) || 0, x.beneficiary || '']);
+      });
+      downloadCsv('حركة-مشروع-' + String(p.name || '').replace(/[\\/:*?"<>|]/g, '') + '-' + stamp() + '.csv', rows);
+      say('نزّلنا حركة المشروع في ملف CSV.');
     }
 
     async function savePayment() {

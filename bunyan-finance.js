@@ -573,31 +573,50 @@
       say('نزّلنا ' + name);
     }
 
+    function docLang() { try { return (typeof model !== 'undefined' && String(model.lang || '') === 'en') ? 'en' : 'ar'; } catch (e) { return 'ar'; } }
+    function docBrand() { try { return typeof brand !== 'undefined' ? brand : {}; } catch (e) { return {}; } }
+    function engineVoucher(kind, data) {
+      try {
+        if (window.BUNYAN_PDF && window.BUNYAN_PDF.finance) {
+          var pages = window.BUNYAN_PDF.finance.voucher({ kind: kind, lang: docLang(), data: data, brand: docBrand() });
+          if (pages && pages.length) return pages;
+        }
+      } catch (e) { /* fallback تحت */ }
+      return [drawVoucher(kind, data)];
+    }
+
     async function receiptPdf(rec) {
       var f = FIN.lastF || {}; var p = f.project || {};
-      var canvas = drawVoucher('receipt', {
+      var pages = engineVoucher('receipt', {
         no: rec.receipt_no, date: rec.received_at, person: p.client_name || 'العميل',
         project: p.name || '', ref: rec.payment_label || '', method: METHOD[rec.method] || rec.method || '',
-        note: rec.note || '', amount: rec.amount
+        note: rec.note || '', amount: rec.amount, amountText: m(rec.amount)
       });
-      var blob = await makePdf([canvas]);
+      var blob = await makePdf(pages);
       savePdf(blob, 'سند-قبض-' + (rec.receipt_no || '') + '.pdf');
     }
 
     async function expensePdf(x) {
       var f = FIN.lastF || {}; var p = f.project || {};
-      var canvas = drawVoucher('expense', {
+      var pages = engineVoucher('expense', {
         no: x.voucher_no, date: x.spent_at, person: x.beneficiary || '—',
         project: p.name || '', ref: CAT[x.category] || x.category || '', method: 'كاش',
-        note: x.note || '', amount: x.amount
+        note: x.note || '', amount: x.amount, amountText: m(x.amount)
       });
-      var blob = await makePdf([canvas]);
+      var blob = await makePdf(pages);
       savePdf(blob, 'سند-صرف-' + (x.voucher_no || '') + '.pdf');
     }
 
     async function profitPdf() {
-      var canvas = drawProfitReport(FIN.lastF || {}, FIN.lastPays, FIN.lastRecs, FIN.lastExps);
-      var blob = await makePdf([canvas]);
+      var pages = null;
+      try {
+        if (window.BUNYAN_PDF && window.BUNYAN_PDF.finance) {
+          pages = window.BUNYAN_PDF.finance.report({ lang: docLang(), data: FIN.lastF || {}, brand: docBrand(),
+                                                      pays: (FIN.lastPays || []).length, recs: (FIN.lastRecs || []).length, exps: (FIN.lastExps || []).length });
+        }
+      } catch (e) { /* fallback */ }
+      if (!pages || !pages.length) pages = [drawProfitReport(FIN.lastF || {}, FIN.lastPays, FIN.lastRecs, FIN.lastExps)];
+      var blob = await makePdf(pages);
       var nm = ((FIN.lastF && FIN.lastF.project && FIN.lastF.project.name) || 'مشروع');
       savePdf(blob, 'تقرير-ربحية-' + String(nm).replace(/[\\/:*?"<>|]/g, '') + '.pdf');
     }

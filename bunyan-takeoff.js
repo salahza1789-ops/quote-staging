@@ -102,7 +102,11 @@
     }
 
     /* ---------- القائمة ---------- */
-    async function loadSheets() {
+    async function loadSheets(retry) {
+      if (!code()) {
+        if ((retry || 0) < 60) setTimeout(function () { loadSheets((retry || 0) + 1); }, 250);
+        return;
+      }
       var d = await rpc('office_takeoff_sheets_list', { p_code: code() });
       if (!d || !d.ok) { say('مقدرناش نجيب الحصر من السيرفر.', true); return; }
       TK.sheets = d.sheets || [];
@@ -331,5 +335,11 @@
 
     mount();
     loadSheets();
+    /* أول ما المستخدم يفتح شاشة الحصر، نحدّث القائمة من السيرفر */
+    (function watchNav() {
+      var nav = document.querySelector('.navbtn[data-goto="takeoff"]');
+      if (nav) nav.addEventListener('click', function () { setTimeout(function () { loadSheets(); }, 300); });
+      else setTimeout(watchNav, 400);
+    })();
   }
 })();

@@ -177,6 +177,7 @@
         '<button type="button" class="primary" id="tkSave">حفظ على السيرفر</button>' +
         '<button type="button" id="tkCsv">تصدير CSV</button>' +
         '<button type="button" id="tkImport">استيراد CSV</button>' +
+        '<button type="button" id="tkToQuote">حوّل لبنود عرض</button>' +
         '<input type="file" id="tkFile" accept=".csv,text/csv" hidden></div>' +
         '<p class="hint">إجمالي الكميات: <strong id="tkTotal">' + fmt(total) + '</strong></p>' +
         '</section>';
@@ -241,6 +242,7 @@
       if (id === 'tkSave') { saveSheet(); return; }
       if (id === 'tkCsv') { exportCsv(); return; }
       if (id === 'tkImport') { el('tkFile').click(); return; }
+      if (id === 'tkToQuote') { convertToQuote(); return; }
     }
 
     function payload() {
@@ -338,6 +340,88 @@
       fr.readAsText(file, 'utf-8');
       ev.target.value = '';
     }
+
+    /* ---------- تحويل الحصر لبنود عرض (بيمشي على مسار التطبيق نفسه) ---------- */
+    function unitForApp(u) {
+      var map = { 'm2': 'متر مربع', 'm': 'متر طولي', 'm3': 'متر مربع', 'عدد': 'عدد', 'بند': 'بند' };
+      return map[u] || 'متر مربع';
+    }
+    function setKey(line, key, val) {
+      var f = line.querySelector('[data-key="' + key + '"]');
+      if (!f) return;
+      f.value = val;
+      f.dispatchEvent(new Event('input', { bubbles: true }));
+      f.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    function convertToQuote() {
+      var rows = TK.rows.filter(function (r) { return String(r.description || '').trim(); });
+      if (!rows.length) { say('مفيش بنود في الحصر تحوّلها.', true); return; }
+      var nav = document.querySelector('.navbtn[data-goto="builder"]');
+      if (!nav) { say('مش لاقي شاشة العرض.', true); return; }
+      nav.click();
+      setTimeout(function () {
+        var add = document.getElementById('add');
+        if (!add) { say('مش لاقي زر إضافة بند في العرض.', true); return; }
+        var added = 0;
+        rows.forEach(function (r) {
+          add.click();
+          var lines = document.querySelectorAll('#items .line');
+          var line = lines[lines.length - 1];
+          if (!line) return;
+          var c = calcRow(r);
+          var desc = String(r.description || 'بند').trim();
+          if (r.unit === 'm3') desc += ' (م³)';
+          setKey(line, 'desc', desc);
+          setKey(line, 'unit', unitForApp(r.unit));
+          setKey(line, 'qty', fmt(c.qty));
+          added++;
+        });
+        say('اتضاف ' + added + ' بند في العرض. اكتب السعر والتكلفة هناك.');
+      }, 400);
+    }
+
+    /* ---------- قص الهوامش الرمادية من صور التصدير ---------- */
+    (function cropExports() {
+      var orig = HTMLCanvasElement.prototype.toBlob;
+      if (!orig || orig.__bunyanCrop) return;
+      function colIsBg(data, w, h, x, bg) {
+        for (var y = 0; y < Math.min(h, 6000); y += 6) {
+          var i = (y * w + x) * 4;
+          if (!i) break;
+          if (Math.abs(data[i] - bg[0]) > 10 || Math.abs(data[i + 1] - bg[1]) > 10 || Math.abs(data[i + 2] - bg[2]) > 10) return false;
+        }
+        return true;
+      }
+      function crop(c) {
+        var w = c.width, h = c.height;
+        if (w < 300 || h < 300) return null;
+        var ctx = c.getContext('2d');
+        var data;
+        try { data = ctx.getImageData(0, 0, w, h).data; } catch (e) { return null; }
+        var bg = [data[0], data[1], data[2]];
+        var left = 0, right = w - 1;
+        while (left < w - 1 && colIsBg(data, w, h, left, bg)) left++;
+        while (right > left && colIsBg(data, w, h, right, bg)) right--;
+        if (left <= 1 && right >= w - 2) return null;
+        var nw = right - left + 1;
+        if (nw < 200) return null;
+        var out = document.createElement('canvas');
+        out.width = nw; out.height = h;
+        out.getContext('2d').drawImage(c, left, 0, nw, h, 0, 0, nw, h);
+        return out;
+      }
+      var wrapped = function (cb, type, q) {
+        try {
+          if (type === 'image/png' && this.height > 1200 && this.width >= 300) {
+            var out = crop(this);
+            if (out) return orig.call(out, cb, type, q);
+          }
+        } catch (e) { }
+        return orig.call(this, cb, type, q);
+      };
+      wrapped.__bunyanCrop = true;
+      HTMLCanvasElement.prototype.toBlob = wrapped;
+    })();
 
     mount();
     TK.refresh = loadSheets;
